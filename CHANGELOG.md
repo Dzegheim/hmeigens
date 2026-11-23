@@ -29,7 +29,7 @@ Version 0.2.0 is recorded from git history.
 - **The codebase now enforces the IEC 559 standard at compile time.** This is likely unnecessary, but better safe than sorry.
 - **New helpers in `tolerances.hpp`.** Specifically:
     - `hmeigens::toleranceTolerance`, used to test `hmeigens::getTolerance`;
-    - `hmeigens::normPreservationTolerance` and `hmeigens::eigenPreservationTolerance`, used to test `hmeigens::makeUpperHessenbergInPlace`;
+    - `hmeigens::normPreservationTolerance` and `hmeigens::eigenPreservationTolerance`, used to test `hmeigens::makeUpperHessenbergInPlace`.
 - **New pair of constants `HMEIGENS_TOLERANCE_K` and `hmeigens::toleranceK`.** The first is a temporary value that needs to be computed in benchmarking when the codebase is done, and will later be a configurable value via CMake. The second is just a cast of the other to `hmeigens::Scalar`. See documentation for details on what they represent.
 - **New tests.** Specifically:
     - `hmeigens::isFinite` thoroughly tested;
