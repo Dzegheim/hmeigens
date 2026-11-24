@@ -29,18 +29,18 @@ namespace hmeigens::detail {
     // Important: vector must not be empty. No safety check is done before accessing it, and vector[0] is accessed directly, so it must hold at least 1 element. It must also be true that at least one of its elements is not (0.; 0.), as the function divides by its norm.
     [[nodiscard]] Complex makeHouseholderInPlace(std::span<Complex> vector);
 
-    // This function applies a Householder matrix constructed from vector to matrix in place from the left, i.e. it computes the relevant portion of H*A.
+    // This function applies a Householder matrix constructed from vector to matrix in place from the left, i.e. it computes the relevant portion of H*M.
     // Here vector is assumed to be u/||u|| as it is computed by hmeigens::detail::makeHouseholderInPlace for column col of matrix.
     // The algebraic formula equivalent to the operation is
     // H = I-2*u*u^dagger/||u||^2
     // but this function only edits the relevant components of the matrix, as column col is edited by hmeigens::makeUpperHessenbergInPlace.
     // Columns before col are assumed to be 0. below the subdiagonal.
-    // Columns after col have their rows from col+1 onwards changed to be those of H*A.
+    // Columns after col have their rows from col+1 onwards changed to be those of H*M.
     // Note: it must hold that vector.size() == matrix.size()-col-1. No safety checks are performed before accessing memory.
     void applyLeftHouseholderInPlace(SquareMatrix& matrix, std::span<const Complex> vector, const std::size_t col);
 
-    // This function applies a Householder matrix constructed from vector to matrix in place from the right, i.e. it computes the relevant portion of A*H.
-    // Columns after col have all of their rows changed to be those of A*H.
+    // This function applies a Householder matrix constructed from vector to matrix in place from the right, i.e. it computes the relevant portion of M*H.
+    // Columns after col have all of their rows changed to be those of M*H.
     // Assumptions, preconditions, and behaviour for columns up to col are the same as those of hmeigens::detail::applyLeftHouseholderInPlace.
     void applyRightHouseholderInPlace(SquareMatrix& matrix, std::span<const Complex> vector, const std::size_t col);
 }
