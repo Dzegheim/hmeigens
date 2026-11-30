@@ -2,11 +2,14 @@
 /// @brief The main eigenvalue solver.
 // Declarations (hmeigens):
 //     - makeUpperHessenbergInPlace(SquareMatrix&);
-//     - makeUpperHessenberg(SquareMatrix).
+//     - makeUpperHessenberg(SquareMatrix);
+//     - makeUpperTriangularInPlace(SquareMatrix&, const Scalar, const std::uint64_t, const std::uint64_t).
 #ifndef HMEIGENS_EIGENVALUES_SOLVER_HPP
 #define HMEIGENS_EIGENVALUES_SOLVER_HPP
 
 #include "hmeigens/square_matrix.hpp"
+
+#include <cstdint>    // For std::uint64_t
 
 namespace hmeigens {
 
@@ -30,7 +33,9 @@ namespace hmeigens {
     /// @param matrix The matrix to be transformed into upper Hessenberg form.
     /// @return A reference to the given `hmeigens::SquareMatrix`, modified to be in upper Hessenberg form.
     /// @throws std::bad_alloc if memory cannot be allocated to construct an `hmeigens::SquareMatrix::Container` that is at least `matrix.size()-1` long.
+    /// @pre `matrix` must be finite as per `hmeigens::isFinite()`.
     /// @sa hmeigens::makeUpperHessenberg
+    /// @sa hmeigens::makeUpperTriangularInPlace
     SquareMatrix& makeUpperHessenbergInPlace(SquareMatrix& matrix);
 
     /// @brief Computes an upper Hessenberg matrix similar to the input, via Householder reflections.
@@ -40,8 +45,67 @@ namespace hmeigens {
     /// @return A matrix in upper Hessenberg form that is similar to the input.
     /// @throws std::bad_alloc if memory cannot be allocated to construct an `hmeigens::SquareMatrix::Container` that is at least `matrix.size()-1` long.
     /// @throws std::bad_alloc if memory to construct `matrix` cannot be allocated on the machine.
+    /// @pre `matrix` must be finite as per `hmeigens::isFinite()`.
     /// @sa hmeigens::makeUpperHessenbergInPlace
+    /// @sa hmeigens::makeUpperTriangularInPlace
     [[nodiscard]] SquareMatrix makeUpperHessenberg(SquareMatrix matrix);
+
+    /// @brief Transforms a matrix into a similar matrix in upper triangular form via the shifted QR algorithm, within tolerance.
+    ///
+    /// Given a matrix \f(\mathbf{M}\f) of size \f(n\f), it is always possible to transform it into a similar matrix in upper Hessenberg form (see `hmeigens::makeUpperHessenbergInPlace`), therefore without loss of generality \f(\mathbf{M}\f) can be assumed to be already in that form for this discussion. It is also always possible to transform this matrix into a similar upper triangular matrix, which necessarily has the eigenvalues on the diagonal. This can be achieved via the shifted QR algorithm, which will be briefly described here.
+    ///
+    /// One can always write \f(\mathbf{M}=\mathbf{Q}\mathbf{R}\f), with \f(\mathbf{Q}\f) unitary and \f(\mathbf{R}\f) upper triangular. Since \f(\mathbf{Q}\f) is unitary, it also holds that \f(\mathbf{Q}^{\dagger}\mathbf{M}=\mathbf{Q}^{\dagger}\mathbf{Q}\mathbf{R}=\mathbf{R}\f). The algorithm builds a matrix \f(\mathbf{M}'=\mathbf{R}\mathbf{Q}=\mathbf{Q}^\dagger\mathbf{M}\mathbf{Q}\f) which is by construction similar to \f(\mathbf{M}\f), and the unitary similarity transformation also preserves the Frobenius norm. One important property of the transformation is that every \f(\mathbf{M}'\f) will be in upper Hessenberg form if the starting matrix is. The matrix \f(\mathbf{Q}\f) is the product of \f(n-1\f) rotation matrices
+    /// \f[
+    /// \mathbf{Q}=\prod_{i=1}^{n-1}\mathbf{G}_i\ ,
+    /// \f]
+    /// where each \f(\mathbf{G}_i\f) is a Givens rotation matrix that acts on the rows/columns \f(i\f) and \f(i+1\f). In practice the \f(i\f)-th Givens matrix can only be built after the previous \f(i-1\f) ones have been applied to the left already, as it needs the elements of \f(\mathbf{M}\f) to already have been modified by the previous applications. This modified matrix will be referred to as \f(\overline{\mathbf{M}}\f). Each Givens matrix is the identity save for four elements in positions \f(\left(i,i\right)\f), \f(\left(i,i+1\right)\f), \f(\left(i+1,i\right)\f), and \f(\left(i+1,i+1\right)\f). For simplicity the rotations will be written as \f(2\times2\f).
+    ///
+    /// After \f(i-1\f) rotations have already been built and applied, the \f(i\f)-th rotation is built from \f(\overline{\mathbf{M}}_{i,i}=\phi_i\left|\overline{\mathbf{M}}_{i,i}\right|\f) (with \f(\left|\phi_i\right|=1\f)) and \f(\overline{\mathbf{M}}_{i+1,i}\f). If both are already \f(0\f) the Givens rotation is the identity. If at least one is not \f(0\f) its general form is
+    /// \f[
+    /// \mathbf{G}_i=\begin{pmatrix}
+    /// c & s
+    /// \\ -s^{\dagger} & c
+    /// \end{pmatrix}\ ,
+    /// \f]
+    /// where \f(c\f) is a real number, while \f(s\f) is a complex one. Let \f(\rho_i=\sqrt{\left|\overline{\mathbf{M}}_{i,i}\right|^2+\left|\overline{\mathbf{M}}_{i+1,i}\right|^2}\f) for \f(i=1,\dots,n-1\f) and \f(\rho_n=\left|\overline{\mathbf{M}}_{n,n}\right|\f), then the two values are
+    /// \f[
+    /// \begin{align*}
+    /// c=\frac{\left|\overline{\mathbf{M}}_{i,i}\right|}{\rho_i}\ ,&&s=\frac{-\phi_i\cdot \overline{\mathbf{M}}_{i+1,i}^{\dagger}}{\rho_i}\ .
+    /// \end{align*}
+    /// \f]
+    /// The transformation to be applied to the left is
+    /// \f[
+    /// \mathbf{Q}^{\dagger}=\prod_{i=n-1}^{1}\mathbf{G}_i^{\dagger}\ ,
+    /// \f]
+    /// where the descending index denotes the reversal of the order of the products. Each left application of a Givens matrix \f(\mathbf{G}_i^{\dagger}\f) transforms \f(\overline{\mathbf{M}}_{i,i}\f) into \f(r_i=\phi_i\rho_i\f) and zeroes the corresponding \f(\overline{\mathbf{M}}_{i+1,i}\f), while the right application of \f(\mathbf{G}_i\f) then often makes the element non-zero again. Let \f(\lambda_1,\dots,\lambda_n\f) be the eigenvalues of \f(\mathbf{M}\f), ordered by decreasing modulus. It holds that
+    /// \f[
+    /// \left|\mathbf{M}_{i+1,i}'\right|=\left|\mathbf{M}_{i+1,i}\right|\frac{\rho_{i+1}}{\rho_{i}}\ ,
+    /// \f]
+    /// and in most cases this factor eventually converges to \f(\left|\lambda_{i+1}\right|/\left|\lambda_i\right|\f), therefore iterating this process usually produces an upper triangular matrix. If any eigenvalue of \f(\mathbf{M}\f) is \f(0\f) then the matrix is singular. By the way the iteration is set up it will be that \f(\overline{\mathbf{M}}_{n,n}=0\f), i.e. \f(\rho_n=0\f), thus making \f(\mathbf{M}_{n,n-1}'=0\f) in a single iteration.
+    ///
+    /// The more the moduli differ, the faster the matrix converges to upper triangular form in that portion. Should the eigenvalues be equal in modulus the factor converges to \f(1\f), thus making it impossible to triangularize the matrix with this method. To solve this it is necessary to introduce a shift. Rather than working on \f(\mathbf{M}\f), the iterations can be built from and performed on \f(\mathbf{M}-\sigma\mathbf{I}\f), where \f(\sigma\in\mathbb{C}\f) can be an arbitrary value, but in practice must be chosen intelligently to prevent the process from stalling. In this case \f(\mathbf{M}-\sigma\mathbf{I}=\mathbf{Q}\mathbf{R}\f), and thus \f(\mathbf{M}'=\mathbf{R}\mathbf{Q}+\sigma\mathbf{I}=\mathbf{Q}^{\dagger}\left(\mathbf{M}-\sigma\mathbf{I}\right)\mathbf{Q}+\sigma\mathbf{I}\f), which becomes \f(\mathbf{M}'=\mathbf{Q}^{\dagger}\mathbf{M}\mathbf{Q}-\sigma\mathbf{I}+\sigma\mathbf{I}\f), so that \f(\mathbf{M}'=\mathbf{Q}^{\dagger}\mathbf{M}\mathbf{Q}\f) is still similar to the starting matrix (and it being in upper Hessenberg form also persists).
+    ///
+    /// The advantage of the shift is that the matrix the rotations are applied to has eigenvalues \f(\lambda_i-\sigma\f), thus changing the value of the ratio by which the modulus of the subdiagonal element changes. Let \f(\tilde{\lambda}_1,\dots,\tilde{\lambda}_n\f) be the eigenvalues of \f(\mathbf{M}\f) ordered by decreasing distance from \f(\sigma\f). The closer \f(\sigma\f) is to \f(\tilde{\lambda}_n\f), the faster \f(\mathbf{M}_{n,n-1}\f) converges to \f(0\f), thus making the convergence faster if \f(\tilde{\lambda}_{n-1}\f) and \f(\tilde{\lambda}_{n}\f) were close in modulus, and possible at all if they were equal in modulus, as the new ratio \f(\left|\tilde{\lambda}_n-\sigma\right|/\left|\tilde{\lambda}_{n-1}-\sigma\right|\f) now checks their distance from \f(\sigma\f) instead. If the two eigenvalues were exactly equal choosing a generic \f(\sigma\f) does not alter the ratio, and this is why it is important to choose the shift intelligently.
+    ///
+    /// A good way to compute \f(\sigma\f) is with the Wilkinson shift. This takes the bottom \f(2\times2\f) block of \f(\mathbf{M}\f) and computes its eigenvalues, then takes the one closer to \f(\mathbf{M}_{n,n}\f) in the complex plane as the value of \f(\sigma\f). If they are equally distant, either works. The eigenvalues of a \f(2\times2\f) matrix are computed with the quadratic formula. The value of \f(\sigma\f) is computed after each iteration, and the closer it gets to an eigenvalue of the matrix, the faster the convergence. By choosing this shift the new matrix \f(\mathbf{M}-\sigma\mathbf{I}\f) is increasingly close to a singular matrix, making the convergence of the subdiagonal element to \f(0\f) faster, and ideally in a single iteration, as discussed above, if it is exactly singular.
+    ///
+    /// Once \f(\left|\mathbf{M}_{n,n-1}\right|\leq\text{tolerance}\f), then \f(\mathbf{M}_{n,n}\f) is taken as an eigenvalue, the rightmost column and bottom row are dropped, and the process is repeated on the remaining non-triangular part of the matrix, so that each iteration works on a smaller block. The new \f(\sigma\f) is then computed using the bottom right corner of the remaining portion of the matrix.
+    ///
+    /// Some matrices stall the Wilkinson shift, e.g. if they produce continuously null shifts. To prevent this the algorithm allows for a limited number of tries on each reduction via the parameter `stallLimit`, defaulted to `10`. After this many iterations, if the reduction was not successful, an exceptional shift is applied. This shift is a complex number computed as
+    /// \f[
+    /// \sigma_{\chi}=\frac{\left\|\mathbf{M}\right\|}{n+\chi}\left(1-\frac{\chi}{\text{attemptsLimit}+1};\frac{\chi}{\text{attemptsLimit}+1}\right)\ ,
+    /// \f]
+    /// where \f(\chi=1,\dots,\text{attemptsLimit}\f) and `attemptsLimit` (defaulted to `5`) is per eigenvalue, and the norm and size are those of the current block being worked on. There exists no proof that the exceptional shift always works in breaking the stall, but in most cases it should. The shift must be of the order of the matrix norm, and is built to be unlikely to coincide with the Wilkinson shifts. After each exceptional shift the Wilkinson shift is applied again up to `stallLimit` times, and this is repeated up to `attemptsLimit` times. If the exceptional shift fails every time, the function throws and the matrix is left in the state reached after the right applications, to keep it similar to the starting one.
+    ///
+    /// See *Matrix Computations* (Golub & Van Loan, 4th edition, 2013) for a much more elaborate discussion of this process, in particular section 7.5 **The Practical QR Algorithm**.
+    /// @param matrix The matrix to be transformed into upper triangular form.
+    /// @param tolerance The value of the modulus under which a complex number is considered to be `0.`. It is recommended to use the one computed in `hmeigens::getTolerance`.
+    /// @param stallLimit The number of iterations the Wilkinson shift is applied before an exceptional shift. Defaulted to `10`.
+    /// @param attemptsLimit The number of exceptional shifts that are attempted per eigenvalue before giving up. Defaulted to `5`.
+    /// @return A reference to the given `hmeigens::SquareMatrix`, modified to be in upper triangular form within tolerance.
+    /// @sa hmeigens::makeUpperHessenberg
+    /// @sa hmeigens::makeUpperHessenbergInPlace
+    SquareMatrix& makeUpperTriangularInPlace(SquareMatrix& matrix, const Scalar tolerance, const std::uint64_t stallLimit = 10, const std::uint64_t attemptsLimit = 5);
 
 }
 
