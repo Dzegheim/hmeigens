@@ -1,6 +1,8 @@
 // Source file for all functions in eigenvalues_solver.hpp.
 // All functions are fully documented at their declarations.
 // Definitions (hmeigens):
+//     - scaleInPlace(SquareMatrix&, const int);
+//     - scaleByLargestInPlace(SquareMatrix&);
 //     - makeUpperHessenbergInPlace(SquareMatrix&);
 //     - makeUpperHessenberg(SquareMatrix).
 #include "hmeigens/eigenvalues_solver.hpp"
@@ -8,9 +10,45 @@
 #include "hmeigens/scalar.hpp"
 #include "hmeigens/detail/householder.hpp"
 
-#include <algorithm>      // For std::ranges::all_of
+#include <algorithm>      // For std::ranges::all_of, std::max
 #include <span>
 #include <cstddef>        // For std::size_t
+#include <cmath>          // For std::abs, std::ilogb, std::scalbn
+
+hmeigens::SquareMatrix& hmeigens::scaleInPlace(hmeigens::SquareMatrix& matrix, const int exponent) {
+    for (std::size_t row = 0; row < matrix.size(); ++row) {
+        for (std::size_t col = 0; col < matrix.size(); ++col) {
+            const auto z = matrix(row, col);
+            matrix(row, col) = hmeigens::Complex{
+                std::scalbn(z.real(), exponent),
+                std::scalbn(z.imag(), exponent),
+            };
+        }
+    }
+    return matrix;
+}
+
+int hmeigens::scaleByLargestInPlace(hmeigens::SquareMatrix& matrix) {
+    hmeigens::Scalar largest{};
+    // Check is component by component as hmeigens::isFinite only guarantees the components are finite, but their modulus could still overflow.
+    for (std::size_t row = 0; row < matrix.size(); ++row) {
+        for (std::size_t col = 0; col < matrix.size(); ++col) {
+            const auto z = matrix(row, col);
+            largest = std::max({
+                largest,
+                std::abs(z.real()),
+                std::abs(z.imag())
+            });
+        }
+    }
+    if (largest == hmeigens::Scalar{}) {
+        // Here checking for exactly 0. is warranted, as std::ilogb is problematic for this value only, and if largest is 0. then matrix is the null matrix.
+        return 0;
+    }
+    const int m = std::ilogb(largest);
+    hmeigens::scaleInPlace(matrix, -m);
+    return m;
+}
 
 hmeigens::SquareMatrix& hmeigens::makeUpperHessenbergInPlace(hmeigens::SquareMatrix& matrix) {
     const std::size_t size = matrix.size();

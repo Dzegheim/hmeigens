@@ -1,6 +1,8 @@
 /// @file
 /// @brief The main eigenvalue solver.
 // Declarations (hmeigens):
+//     - scaleInPlace(SquareMatrix&, const int);
+//     - scaleByLargestInPlace(SquareMatrix&);
 //     - makeUpperHessenbergInPlace(SquareMatrix&);
 //     - makeUpperHessenberg(SquareMatrix);
 //     - makeUpperTriangularInPlace(SquareMatrix&, const Scalar, const std::uint64_t, const std::uint64_t).
@@ -12,6 +14,25 @@
 #include <cstdint>    // For std::uint64_t
 
 namespace hmeigens {
+
+    /// @brief Multiplies all elements of `matrix` by \f(2^m\f).
+    /// @param matrix The matrix to be scaled.
+    /// @param exponent The value of \f(m\f).
+    /// @return A reference to the given `hmeigens::SquareMatrix`, modified so that all of its elements were multiplied by \f(2\f) raised to `exponent`.
+    /// @pre `matrix` must be finite as per `hmeigens::isFinite()`.
+    /// @warning This function performs no boundary checks. Values can overflow or underflow.
+    /// @sa scaleByLargestInPlace
+    SquareMatrix& scaleInPlace(SquareMatrix& matrix, const int exponent);
+
+    /// @brief Multiplies all elements of `matrix` by \f(2^{-m}\f) so that the largest absolute value among all real and imaginary parts lies in \f(\left[1; 2\right)\f), then returns \f(m\f).
+    ///
+    /// Scaling by powers of \f(2\f) is exact for all cases that matter to this code. Elements whose real or imaginary parts fall in the subnormals or become `0.` would be lost anyway by the transformation process, as they are far below the documented errors. See `hmeigens::getTolerance()` for more details on the errors involved in the process.
+    /// @param matrix The matrix to be scaled.
+    /// @return The exponent \f(m\f) such that multiplying the elements of the matrix by \f(2^m\f) returns them to their original state, or \f(0\f) if the matrix was null.
+    /// @pre `matrix` must be finite as per `hmeigens::isFinite()`.
+    /// @sa scaleInPlace
+    /// @sa getTolerance
+    [[nodiscard]] int scaleByLargestInPlace(SquareMatrix& matrix);
 
     /// @brief Transforms a matrix into a similar matrix in upper Hessenberg form via Householder reflections.
     ///

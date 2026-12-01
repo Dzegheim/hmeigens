@@ -1,9 +1,12 @@
 // Test file for eigenvalues_solver.hpp/.cpp.
 // Sections:
+// - constants;
 // - helpers;
 // - test cases:
 //      - hmeigens::makeUpperHessenbergInPlace;
-//      - hmeigens::makeUpperHessenberg.
+//      - hmeigens::makeUpperHessenberg;
+//      - hmeigens::scaleInPlace;
+//      - hmeigens::scaleByLargestInPlace.
 #include "hmeigens/eigenvalues_solver.hpp"
 #include "hmeigens/predicates.hpp"
 #include "hmeigens/tolerances.hpp"
@@ -14,6 +17,8 @@
 #include <cstddef>       // For std::size_t
 #include <cstdint>       // For std::uint64_t
 #include <vector>
+#include <limits>        // For std::numeric_limits
+#include <cmath>         // For std::nextafter
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -22,6 +27,24 @@ using hmeigens::test::checkComplexULPs;
 using hmeigens::test::checkComplexAbs;
 using hmeigens::test::checkRealAbs;
 #define HMS HMEIGENS_MAKE_SCALAR
+
+/* --------------------------------------------- */
+/* ----------------- Constants ----------------- */
+/* --------------------------------------------- */
+//
+constexpr hmeigens::Scalar max = std::numeric_limits<hmeigens::Scalar>::max();
+constexpr hmeigens::Scalar lowest = std::numeric_limits<hmeigens::Scalar>::lowest();
+constexpr hmeigens::Scalar min = std::numeric_limits<hmeigens::Scalar>::min();
+constexpr hmeigens::Scalar denormMin = std::numeric_limits<hmeigens::Scalar>::denorm_min();
+// Here -1 is due to different definitions of the exponents in std::numeric_limits vs std::ilogb.
+// 1023 for double, 127 for float.
+constexpr int maxExp = std::numeric_limits<hmeigens::Scalar>::max_exponent-1;
+// -1022 for double, -126 for float.
+constexpr int minExpNorm = std::numeric_limits<hmeigens::Scalar>::min_exponent-1;
+// -1074 for double, -149 for float.
+constexpr int minExpDenorm = std::numeric_limits<hmeigens::Scalar>::min_exponent-std::numeric_limits<hmeigens::Scalar>::digits;
+static const hmeigens::Scalar belowTwo = std::nextafter(HMS(2.), HMS(0.));
+static const hmeigens::Scalar belowOne = std::nextafter(HMS(1.), HMS(0.));
 
 /* --------------------------------------------- */
 /* ------------------ Helpers ------------------ */
@@ -270,6 +293,308 @@ TEST_CASE("Eigenvalues solver test: the copying upper Hessenberg transformation 
     // Now testMatrix can be changed, and recycling it spares a copy.
     hmeigens::makeUpperHessenbergInPlace(testMatrix);
     checkMatrixULPs(result, testMatrix, 0);
+}
+
+/* ----------------------------- */
+/* --------- IMPORTANT --------- */
+/* ----------------------------- */
+//
+// All tests for hmeigens::scaleInPlace and hmeigens::scaleByLargestInPlace are exact. Scaling by powers of 2 is exact unless a component becomes subnormal. No test is performed on such values as per the tolerance reasons at the declaration of hmeigens::scaleByLargestInPlace.
+//
+/* --------------------------------------------- */
+/* ---------- hmeigens::scaleInPlace ----------- */
+/* --------------------------------------------- */
+//
+TEST_CASE("Eigenvalues solver test: scaling a matrix gives the expected results.", "[eigenvalues_solver][scaleInPlace]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::scaleInPlace acts on it
+    // THEN  the elements are transformed as expected
+    //
+    // 1x1 matrix.
+    hmeigens::SquareMatrix testMatrix{{HMS(4.)}};
+    checkMatrixULPs(
+        hmeigens::scaleInPlace(testMatrix, 1),
+        hmeigens::SquareMatrix{{HMS(8.)}},
+        0
+    );
+    // 3x3 matrix.
+    // Exponent 0.
+    testMatrix = hmeigens::SquareMatrix{
+        {{HMS(3.), HMS(0.)}, {HMS(0.), HMS(1.5)}, {HMS(-.5), HMS(0.)},
+         {HMS(.25), HMS(.125)}, {HMS(.5), HMS(-.25)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(-.75)}, {HMS(1.), HMS(0.)}, {HMS(-2.5), HMS(.5)}}
+    };
+    const auto testMatrixExpected1 = testMatrix;
+    checkMatrixULPs(
+        hmeigens::scaleInPlace(testMatrix, 0),
+        testMatrixExpected1,
+        0
+    );
+    // Exponents 1, 10, -1, -10.
+    const hmeigens::SquareMatrix testMatrixExpected2{
+        {{HMS(6.), HMS(0.)}, {HMS(0.), HMS(3.)}, {HMS(-1.), HMS(0.)},
+        {HMS(0.5), HMS(0.25)}, {HMS(1.), HMS(-0.5)}, {HMS(-2.), HMS(4.)},
+        {HMS(0.), HMS(-1.5)}, {HMS(2.), HMS(0.)}, {HMS(-5.), HMS(1.)}}
+    };
+    const hmeigens::SquareMatrix testMatrixExpected3{
+        {{HMS(3072.), HMS(0.)}, {HMS(0.), HMS(1536.)}, {HMS(-512.), HMS(0.)},
+         {HMS(256.), HMS(128.)}, {HMS(512.), HMS(-256.)}, {HMS(-1024.), HMS(2048.)},
+         {HMS(0.), HMS(-768.)}, {HMS(1024.), HMS(0.)}, {HMS(-2560.), HMS(512.)}}
+    };
+    const hmeigens::SquareMatrix testMatrixExpected4{
+        {{HMS(1.5), HMS(0.)}, {HMS(0.), HMS(0.75)}, {HMS(-0.25), HMS(0.)},
+         {HMS(0.125), HMS(0.0625)}, {HMS(0.25), HMS(-0.125)}, {HMS(-0.5), HMS(1.)},
+         {HMS(0.), HMS(-0.375)}, {HMS(0.5), HMS(0.)}, {HMS(-1.25), HMS(0.25)}}
+    };
+    const hmeigens::SquareMatrix testMatrixExpected5{
+        {{HMS(0.0029296875), HMS(0.)}, {HMS(0.), HMS(0.00146484375)}, {HMS(-0.00048828125), HMS(0.)},
+         {HMS(0.000244140625), HMS(0.0001220703125)}, {HMS(0.00048828125), HMS(-0.000244140625)}, {HMS(-0.0009765625), HMS(0.001953125)},
+         {HMS(0.), HMS(-0.000732421875)}, {HMS(0.0009765625), HMS(0.)},           {HMS(-0.00244140625), HMS(0.00048828125)}}
+    };
+    testMatrix = testMatrixExpected1;
+    checkMatrixULPs(
+        hmeigens::scaleInPlace(testMatrix, 1),
+        testMatrixExpected2,
+        0
+    );
+    testMatrix = testMatrixExpected1;
+    checkMatrixULPs(
+        hmeigens::scaleInPlace(testMatrix, 10),
+        testMatrixExpected3,
+        0
+    );
+    testMatrix = testMatrixExpected1;
+    checkMatrixULPs(
+        hmeigens::scaleInPlace(testMatrix, -1),
+        testMatrixExpected4,
+        0
+    );
+    testMatrix = testMatrixExpected1;
+    checkMatrixULPs(
+        hmeigens::scaleInPlace(testMatrix, -10),
+        testMatrixExpected5,
+        0
+    );
+}
+
+TEST_CASE("Eigenvalues solver test: scaling a matrix by a value and then by its opposite does not alter it.", "[eigenvalues_solver][scaleInPlace]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::scaleInPlace acts on it twice with opposite exponents
+    // THEN  the matrix is unchanged.
+    const hmeigens::SquareMatrix testMatrixExpected{
+        {{HMS(3.), HMS(0.)},    {HMS(0.), HMS(1.5)},  {HMS(-.5), HMS(0.)},
+         {HMS(.25), HMS(.125)}, {HMS(.5), HMS(-.25)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(-.75)},  {HMS(1.), HMS(0.)},   {HMS(-2.5), HMS(.5)}}
+    };
+    auto testMatrix = testMatrixExpected;
+    hmeigens::scaleInPlace(testMatrix, 4);
+    hmeigens::scaleInPlace(testMatrix, -4);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixExpected,
+        0
+    );
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place scaling function returns the correct reference.", "[eigenvalues_solver][scaleInPlace]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::scaleInPlace acts on it
+    // THEN  the returned reference matches the one of the matrix it was called on
+    hmeigens::SquareMatrix testMatrix{
+        {{HMS(-2.), HMS(3.)},  {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},
+         {HMS(3.), HMS(-1.)},  {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
+         {HMS(-4.), HMS(-2.)}, {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
+    };
+    CHECK(&testMatrix == &hmeigens::scaleInPlace(testMatrix, 5));
+}
+
+/* --------------------------------------------- */
+/* ------ hmeigens::scaleByLargestInPlace ------ */
+/* --------------------------------------------- */
+//
+// See atop the case for hmeigens::scaleInPlace for information on the tolerance.
+//
+TEST_CASE("Eigenvalues solver test: scaling the null matrix behaves as expected.", "[eigenvalues_solver][scaleByLargestInPlace]") {
+    // GIVEN the null matrix
+    // WHEN  hmeigens::scaleByLargestInPlace acts on it
+    // THEN  the returned value is 0 and the matrix is untouched
+    hmeigens::SquareMatrix testMatrix{6};
+    const auto m = hmeigens::scaleByLargestInPlace(testMatrix);
+    CHECK(m == 0);
+    checkMatrixULPs(
+        testMatrix,
+        hmeigens::SquareMatrix(6),
+        0
+    );
+}
+
+TEST_CASE("Eigenvalues solver test: scaleByLargestInPlace finds the correct exponent.", "[eigenvalues_solver][scaleByLargestInPlace]") {
+    // GIVEN a non-null matrix
+    // WHEN  hmeigens::scaleByLargestInPlace acts on it
+    // THEN  the returned value is the correct exponent
+    //
+    // Matrices whose largest element is already in [1., 2.).
+    // Lower bound of m == 0.
+    hmeigens::SquareMatrix testMatrix1{{HMS(1.)}};
+    const auto m1 = hmeigens::scaleByLargestInPlace(testMatrix1);
+    CHECK(m1 == 0);
+    // Upper bound of m == 0 (2. is excluded).
+    hmeigens::SquareMatrix testMatrix2{{belowTwo}};
+    const auto m2 = hmeigens::scaleByLargestInPlace(testMatrix2);
+    CHECK(m2 == 0);
+    // Generic in range.
+    hmeigens::SquareMatrix testMatrix3{{{HMS(1.5), HMS(-1.7)}}};
+    const auto m3 = hmeigens::scaleByLargestInPlace(testMatrix3);
+    CHECK(m3 == 0);
+    // Matrices that get scaled down.
+    // Lower bound of m == 1.
+    hmeigens::SquareMatrix testMatrix4{{HMS(2.)}};
+    const auto m4 = hmeigens::scaleByLargestInPlace(testMatrix4);
+    CHECK(m4 == 1);
+    // Generic exponent.
+    hmeigens::SquareMatrix testMatrix5{{HMS(1024.)}};
+    const auto m5 = hmeigens::scaleByLargestInPlace(testMatrix5);
+    CHECK(m5 == 10);
+    // Matrices that get scaled up.
+    // Upper bound of m == -1.
+    hmeigens::SquareMatrix testMatrix6{{belowOne}};
+    const auto m6 = hmeigens::scaleByLargestInPlace(testMatrix6);
+    CHECK(m6 == -1);
+    // Generic exponents.
+    hmeigens::SquareMatrix testMatrix7{{HMS(.75)}};
+    const auto m7 = hmeigens::scaleByLargestInPlace(testMatrix7);
+    CHECK(m7 == -1);
+    hmeigens::SquareMatrix testMatrix7b{{HMS(.0009765625)}};
+    const auto m7b = hmeigens::scaleByLargestInPlace(testMatrix7b);
+    CHECK(m7b == -10);
+    // Generic values.
+    hmeigens::SquareMatrix testMatrix8{{HMS(-3.)}};
+    const auto m8 = hmeigens::scaleByLargestInPlace(testMatrix8);
+    CHECK(m8 == 1);
+    hmeigens::SquareMatrix testMatrix9{{{HMS(0.), HMS(3.)}}};
+    const auto m9 = hmeigens::scaleByLargestInPlace(testMatrix9);
+    CHECK(m9 == 1);
+    hmeigens::SquareMatrix testMatrix10{{{HMS(0.), HMS(-3.)}}};
+    const auto m10 = hmeigens::scaleByLargestInPlace(testMatrix10);
+    CHECK(m10 == 1);
+    hmeigens::SquareMatrix testMatrix11{{{HMS(3.), HMS(-3.)}}};
+    const auto m11 = hmeigens::scaleByLargestInPlace(testMatrix11);
+    CHECK(m11 == 1);
+    // Generic size, various locations of the largest element.
+    hmeigens::SquareMatrix testMatrix12{
+        {{HMS(8.1), HMS(8.1)}, {HMS(.2), HMS(.2)}, {HMS(.3), HMS(.3)},
+         {HMS(.4), HMS(.4)},   {HMS(.5), HMS(.5)}, {HMS(.6), HMS(.6)},
+         {HMS(.7), HMS(.7)},   {HMS(.8), HMS(.8)}, {HMS(.9), HMS(.9)}}
+    };
+    const auto m12 = hmeigens::scaleByLargestInPlace(testMatrix12);
+    CHECK(m12 == 3);
+    hmeigens::SquareMatrix testMatrix13{
+        {{HMS(.1), HMS(.1)}, {HMS(.2), HMS(.2)}, {HMS(.3), HMS(.3)},
+         {HMS(.4), HMS(.4)}, {HMS(.5), HMS(.5)}, {HMS(.6), HMS(.6)},
+         {HMS(.7), HMS(.7)}, {HMS(.8), HMS(.8)}, {HMS(8.9), HMS(8.9)}}
+    };
+    const auto m13 = hmeigens::scaleByLargestInPlace(testMatrix13);
+    CHECK(m13 == 3);
+    hmeigens::SquareMatrix testMatrix14{
+        {{HMS(.1), HMS(.1)}, {HMS(.2), HMS(.2)}, {HMS(8.3), HMS(8.3)},
+         {HMS(.4), HMS(.4)}, {HMS(.5), HMS(.5)}, {HMS(.6), HMS(.6)},
+         {HMS(.7), HMS(.7)}, {HMS(.8), HMS(.8)}, {HMS(.9), HMS(.9)}}
+    };
+    const auto m14 = hmeigens::scaleByLargestInPlace(testMatrix14);
+    CHECK(m14 == 3);
+    hmeigens::SquareMatrix testMatrix15{
+        {{HMS(.1), HMS(.1)},   {HMS(.2), HMS(.2)}, {HMS(.3), HMS(.3)},
+         {HMS(.4), HMS(.4)},   {HMS(.5), HMS(.5)}, {HMS(.6), HMS(.6)},
+         {HMS(8.7), HMS(8.7)}, {HMS(.8), HMS(.8)}, {HMS(.9), HMS(.9)}}
+    };
+    const auto m15 = hmeigens::scaleByLargestInPlace(testMatrix15);
+    CHECK(m15 == 3);
+    // Domain boundaries.
+    hmeigens::SquareMatrix testMatrix16{{{max, max}}};
+    const auto m16 = hmeigens::scaleByLargestInPlace(testMatrix16);
+    CHECK(m16 == maxExp);
+    hmeigens::SquareMatrix testMatrix17{{lowest}};
+    const auto m17 = hmeigens::scaleByLargestInPlace(testMatrix17);
+    CHECK(m17 == maxExp);
+    hmeigens::SquareMatrix testMatrix18{{min}};
+    const auto m18 = hmeigens::scaleByLargestInPlace(testMatrix18);
+    CHECK(m18 == minExpNorm);
+    hmeigens::SquareMatrix testMatrix19{{denormMin}};
+    const auto m19 = hmeigens::scaleByLargestInPlace(testMatrix19);
+    CHECK(m19 == minExpDenorm);
+}
+
+TEST_CASE("Eigenvalues solver test: scaleByLargestInPlace scales non-null matrices as expected.", "[eigenvalues_solver][scaleByLargestInPlace]") {
+    // GIVEN a non-null matrix
+    // WHEN  hmeigens::scaleByLargestInPlace acts on it
+    // THEN  the matrix is edited correctly
+    //
+    // Matrix that is scaled down
+    hmeigens::SquareMatrix testMatrix1{
+        {{HMS(3.), HMS(0.)}, {HMS(0.), HMS(1.5)}, {HMS(-.5), HMS(0.)},
+         {HMS(.25), HMS(.125)}, {HMS(0.), HMS(0.)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(-.75)}, {HMS(1.), HMS(0.)}, {HMS(-2.5), HMS(.5)}}
+    };
+    const hmeigens::SquareMatrix testMatrixExpected{
+        {{HMS(1.5), HMS(0.)}, {HMS(0.), HMS(0.75)}, {HMS(-0.25), HMS(0.)},
+         {HMS(0.125), HMS(0.0625)}, {HMS(0.), HMS(0.)}, {HMS(-0.5), HMS(1.)},
+         {HMS(0.), HMS(-0.375)}, {HMS(0.5), HMS(0.)}, {HMS(-1.25), HMS(0.25)}}
+    };
+    static_cast<void>(hmeigens::scaleByLargestInPlace(testMatrix1));
+    checkMatrixULPs(
+        testMatrix1,
+        testMatrixExpected,
+        0
+    );
+    // Matrix that is scaled up. Same expected result as it is the first matrix divided by 16.
+    hmeigens::SquareMatrix testMatrix2{
+        {{HMS(0.1875), HMS(0.)}, {HMS(0.), HMS(0.09375)}, {HMS(-0.03125), HMS(0.)},
+         {HMS(0.015625), HMS(0.0078125)}, {HMS(0.), HMS(0.)}, {HMS(-0.0625), HMS(0.125)},
+         {HMS(0.), HMS(-0.046875)}, {HMS(0.0625), HMS(0.)}, {HMS(-0.15625), HMS(0.03125)}}
+    };
+    static_cast<void>(hmeigens::scaleByLargestInPlace(testMatrix2));
+    checkMatrixULPs(
+        testMatrix2,
+        testMatrixExpected,
+        0
+    );
+}
+
+TEST_CASE("Eigenvalues solver test: the exponent returned by scaleByLargestInPlace passed to scaleInPlace restores the original matrix.", "[eigenvalues_solver][scaleByLargestInPlace]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::scaleByLargestInPlace acts on it
+    // THEN  the returned exponent passed to hmeigens::scaleInPlace restores the original matrix
+    //
+    // Matrix that is scaled down.
+    const hmeigens::SquareMatrix testMatrixExpected1{
+        {{HMS(6.), HMS(0.)}, {HMS(0.), HMS(1.5)}, {HMS(-.5), HMS(0.)},
+         {HMS(.25), HMS(.125)}, {HMS(0.), HMS(0.)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(-.75)}, {HMS(1.), HMS(0.)}, {HMS(-2.5), HMS(.5)}}
+    };
+    hmeigens::SquareMatrix testMatrix1 = testMatrixExpected1;
+    const auto m1 = hmeigens::scaleByLargestInPlace(testMatrix1);
+    CHECK(m1 == 2);
+    hmeigens::scaleInPlace(testMatrix1, m1);
+    checkMatrixULPs(
+        testMatrix1,
+        testMatrixExpected1,
+        0
+    );
+    // Matrix that is scaled up.
+    const hmeigens::SquareMatrix testMatrixExpected2{
+        {{HMS(0.1875), HMS(0.)}, {HMS(0.), HMS(0.09375)}, {HMS(-0.03125), HMS(0.)},
+         {HMS(0.015625), HMS(0.0078125)}, {HMS(0.), HMS(0.)}, {HMS(-0.0625), HMS(0.125)},
+         {HMS(0.), HMS(-0.046875)}, {HMS(0.0625), HMS(0.)}, {HMS(-0.15625), HMS(0.03125)}}
+    };
+    hmeigens::SquareMatrix testMatrix2 = testMatrixExpected2;
+    const auto m2 = hmeigens::scaleByLargestInPlace(testMatrix2);
+    CHECK(m2 == -3);
+    hmeigens::scaleInPlace(testMatrix2, m2);
+    checkMatrixULPs(
+        testMatrix2,
+        testMatrixExpected2,
+        0
+    );
 }
 
 #undef HMS
