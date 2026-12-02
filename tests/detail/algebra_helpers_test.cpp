@@ -170,6 +170,25 @@ TEST_CASE("Complex unit vector test: the direction is correct.", "[algebra_helpe
         // Tolerance is CUVTol+2, with 1 ULP being from the std::sqrt function, and 1 from the division, as both are correctly rounded.
         CUVTol+2
     );
+    // Subnormal inputs. If the norm is computed in the unsafe manner the resulting number is not unit-length.
+    const hmeigens::Complex expectedCUV{HMS(1.)/std::sqrt(HMS(2.)), HMS(1.)/std::sqrt(HMS(2.))};
+    const auto subnorm = std::scalbn(min, -10);
+    checkComplexULPs(
+        hmeigens::detail::complexUnitVector({subnorm, subnorm}),
+        expectedCUV,
+        CUVTol+2
+    );
+    checkComplexULPs(
+        hmeigens::detail::complexUnitVector({denormMin, denormMin}),
+        expectedCUV,
+        CUVTol+2
+    );
+    // Very large value. If the norm is computed in the unsafe manner this would become (0.; 0.).
+    checkComplexULPs(
+        hmeigens::detail::complexUnitVector({max, max}),
+        expectedCUV,
+        CUVTol+2
+    );
 }
 
 /* ------------------------------------------------ */

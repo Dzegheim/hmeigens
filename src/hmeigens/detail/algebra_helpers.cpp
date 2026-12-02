@@ -38,14 +38,17 @@ hmeigens::Scalar hmeigens::detail::twoNorm(std::span<const hmeigens::Complex> ve
 
 hmeigens::Complex hmeigens::detail::complexUnitVector(hmeigens::Complex input) {
     // The only complex number that does not have a defined phase is exactly (0.; 0.), so here == is required.
-    return input == hmeigens::Complex{} ?
+    if (input == hmeigens::Complex{}) {
         // Returning (1.; 0.) if the input is (0.; 0.) is arbitrary, but it is assumed in the rest of the code, so it needs to stay like this.
-        hmeigens::Complex{
+        return hmeigens::Complex{
             HMEIGENS_MAKE_SCALAR(1.),
             HMEIGENS_MAKE_SCALAR(0.)
-        } :
-        // Note that using std::arg would not be useful here, as inputs with large differences in absolute value between components, i.e. close to one of the two axes, lose too much information.
-        input/std::hypot(input.real(), input.imag());
+        };
+    }
+    // A complex number is a vector with one element. Here hmeigens::detail::normalizeVectorInPlace performs a safe normalization.
+    // The norm the function returns is not needed here.
+    static_cast<void>(hmeigens::detail::normalizeVectorInPlace(std::span{&input, 1}));
+    return input;
 }
 
 hmeigens::Complex hmeigens::detail::scaleComplex(const hmeigens::Complex z, const int exponent) {
