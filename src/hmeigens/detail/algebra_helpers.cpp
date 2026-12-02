@@ -2,12 +2,16 @@
 // All functions are fully documented at their declarations.
 // Definitions (hmeigens::detail):
 //     - twoNorm(std::span<const Complex>);
-//     - complexUnitVector(Complex).
+//     - complexUnitVector(Complex);
+//     - scaleComplex(const Complex, const int);
+//     - normalizeVectorInPlace(std::span<Complex>).
 #include "hmeigens/detail/algebra_helpers.hpp"
 #include "hmeigens/scalar.hpp"
 
 #include <span>
-#include <cmath>     // For std::hypot
+#include <cmath>      // For std::hypot, std::ilogb, std::scalbn, std::abs
+#include <algorithm>  // For std::max, std::ranges::max
+#include <ranges>     // For std::ranges::views, std::views::transform
 
 // This function is also used to compute the Frobenius norm of a matrix, as the Frobenius norm is just the 2-norm of a vector holding all the elements of the matrix.
 // The implementation discussion below shows an alternative approach from when this code was used only to compute the Frobenius norm.
@@ -42,4 +46,35 @@ hmeigens::Complex hmeigens::detail::complexUnitVector(hmeigens::Complex input) {
         } :
         // Note that using std::arg would not be useful here, as inputs with large differences in absolute value between components, i.e. close to one of the two axes, lose too much information.
         input/std::hypot(input.real(), input.imag());
+}
+
+hmeigens::Complex hmeigens::detail::scaleComplex(const hmeigens::Complex z, const int exponent) {
+    return hmeigens::Complex{
+        std::scalbn(z.real(), exponent),
+        std::scalbn(z.imag(), exponent),
+    };
+}
+
+hmeigens::Scalar hmeigens::detail::normalizeVectorInPlace(std::span<hmeigens::Complex> vector) {
+    // Here largest is the real or imaginary component with the largest absolute value among the elements of vector.
+    const auto largest = std::ranges::max(
+        vector | std::views::transform(
+            [] (const auto& z) {
+                return std::max(std::abs(z.real()), std::abs(z.imag()));
+            }
+        )
+    );
+    if (largest == hmeigens::Scalar{}) {
+        // Here checking for exactly 0. is warranted, as std::ilogb is problematic for this value only, and if largest is 0. then vector is the null vector.
+        return hmeigens::Scalar{};
+    }
+    const int m = std::ilogb(largest);
+    for (auto& z : vector) {
+        z = hmeigens::detail::scaleComplex(z, -m);
+    }
+    const auto norm = hmeigens::detail::twoNorm(vector);
+    for (auto& z : vector) {
+        z /= norm;
+    }
+    return std::scalbn(norm, m);
 }

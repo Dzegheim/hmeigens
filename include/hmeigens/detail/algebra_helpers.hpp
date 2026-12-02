@@ -2,7 +2,9 @@
 // Declarations (hmeigens::detail):
 //     - twoNorm(std::span<const Complex>);
 //     - complexUnitVector(Complex);
-//     - product(const Complex&, const Complex&).
+//     - product(const Complex&, const Complex&);
+//     - scaleComplex(const Complex, const int);
+//     - normalizeVectorInPlace(std::span<Complex>).
 // Definitions (hmeigens::detail):
 //     - product(const Complex&, const Complex&).
 #ifndef HMEIGENS_DETAIL_ALGEBRA_HELPERS_HPP
@@ -28,6 +30,18 @@ namespace hmeigens::detail {
     // The inputs of this function must be finite.
     // Why not operator*? Because it conflicts with the standard one. It's all fine and dandy in hmeigens::detail, but in hmeigens the compiler resolves to the standard one and the speedup is lost, so product it is.
     [[nodiscard]] Complex product(const Complex& l, const Complex& r);
+
+    // This function multiplies a complex number by 2^exponent.
+    // Inputs must be finite, output may over/underflow.
+    [[nodiscard]] Complex scaleComplex(const Complex z, const int exponent);
+
+    // This function normalizes a vector "safely", i.e. it guarantees that the modified vector's norm is 1. (within rounding) even if the norm is a subnormal number.
+    // The returned value is the norm of the vector.
+    // Note: a zero vector is left unchanged and the function returns 0., which is its norm.
+    // Note: vector must not be empty and all its elements must be finite as per std::isfinite().
+    // Note: if ||vector|| overflows then the returned value overflows, and values that are much smaller than ||vector|| can underflow.
+    [[nodiscard]] Scalar normalizeVectorInPlace(std::span<Complex> vector);
+
 }
 
 /* ----------------------------- */
