@@ -16,7 +16,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cmath>     // For std::hypot, std::scalbn
+#include <cmath>     // For std::scalbn
 #include <complex>   // For std::conj
 #include <cstddef>   // For std::size_t
 #include <limits>    // For std::numeric_limits
@@ -95,12 +95,8 @@ static void checkVector(const hmeigens::SquareMatrix::Container& vector) {
         hmeigens::normTolerance(copyVector.size())
     );
     // (2) Check that the returned value is actually phi*||v||.
-    // Here it is ok to check for (0.; 0.) with == because the only case in which phi is not computed is for exactly that value.
-    // If phi is not computed, its chosen value is (-1.; 0.).
-    const auto expectedValue =
-        v0 == hmeigens::Complex{} ?
-        hmeigens::Complex{-normV, HMS(0.)} :
-        -v0/std::hypot(v0.real(), v0.imag())*normV;
+    // Here hmeigens::detail::complexUnitVector returns (1.; 0.) if the input is (0.; 0.), in which case phi would be (-1.; 0.).
+    const auto expectedValue = -hmeigens::detail::complexUnitVector(v0)*normV;
     // Tolerance must be scaled by the norm here.
     checkComplexAbs(
         returnedValue,
@@ -438,6 +434,13 @@ TEST_CASE("Householder vector computation test: the Householder vector is correc
         {HMS(14.5), HMS(-20.)},
         {HMS(22.), HMS(-.761)},
         {HMS(0.), HMS(1.e-7)}
+    };
+    checkVector(v);
+    // Vector with a subnormal in the first position.
+    // Before hmeigens::detail::complexUnitVector used the safe norm computation this would come out wrong.
+    v = hmeigens::SquareMatrix::Container{
+        {denormMin, denormMin},
+        {HMS(1.), HMS(0.)}
     };
     checkVector(v);
 }
