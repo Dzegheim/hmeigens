@@ -16,11 +16,8 @@
 // The names in the comments (u, phi, ...) match those of the documentation of hmeigens::makeUpperHessenbergInPlace() from eigenvalues_solver.hpp.
 // The variable vector is turned from v to v/||v||, to u/||v||, to u/||u||.
 hmeigens::Complex hmeigens::detail::makeHouseholderInPlace(std::span<hmeigens::Complex> vector) {
-    const auto normV = hmeigens::detail::twoNorm(vector);
     // Normalizing here prevents the sum below from overflowing, as opposed to normalizing at the end.
-    for (auto& element : vector) {
-        element /= normV;
-    }
+    const auto normV = hmeigens::detail::normalizeVectorInPlace(vector);
     // Now vector holds v/||v||.
     // Compute the unit complex number associated with the first element of vector, i.e. -phi.
     // Here phi having opposite phase to vector[0] is extremely important. See section 5.1.3 Computing the Householder Vector of Matrix Computations (Golub & Van Loan, 4th edition, 2013), about the severe cancellation issue.
@@ -32,6 +29,7 @@ hmeigens::Complex hmeigens::detail::makeHouseholderInPlace(std::span<hmeigens::C
     vector[0] += minusPhi;
     // Now vector is not a unit vector, as its norm is sqrt(2*|vector[0]|).
     // Compute the normalization constant, then renormalize the vector.
+    // This does not need the safe version, as by now the vector cannot have a subnormal norm.
     const auto normalization =
         HMEIGENS_MAKE_SCALAR(1.)/
         std::sqrt(

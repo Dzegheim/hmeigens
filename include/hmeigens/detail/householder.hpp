@@ -26,7 +26,7 @@ namespace hmeigens::detail {
     // Using the notation from the documentation of hmeigens::makeUpperHessenbergInPlace from eigenvalues_solver.hpp, the input vector is overwritten to become u/||u||, which can then be used to build the reflector.
     // The function returns the value to be written in the subdiagonal place of the matrix where vector was taken from, i.e. it returns phi*||v|| (if vector[0] is (0.; 0.), phi is (-1.; 0.)).
     // Note that the returned value is different from vector[0].
-    // Important: vector must not be empty. No safety check is done before accessing it, and vector[0] is accessed directly, so it must hold at least 1 element. It must also be true that at least one of its elements is not (0.; 0.), as the function divides by its norm.
+    // Important: vector must not be empty. No safety check is done before accessing it, and vector[0] is accessed directly, so it must hold at least 1 element. It must also be true that at least one of its elements is not (0.; 0.), as for a null vector the result is not unit-length.
     [[nodiscard]] Complex makeHouseholderInPlace(std::span<Complex> vector);
 
     // This function applies a Householder matrix constructed from vector to matrix in place from the left, i.e. it computes the relevant portion of H*M.

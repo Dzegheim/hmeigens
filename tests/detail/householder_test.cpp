@@ -16,7 +16,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cmath>     // For std::hypot
+#include <cmath>     // For std::hypot, std::scalbn
 #include <complex>   // For std::conj
 #include <cstddef>   // For std::size_t
 #include <limits>    // For std::numeric_limits
@@ -82,8 +82,8 @@ static void checkVector(const hmeigens::SquareMatrix::Container& vector) {
     // Build a copy of the input to work on.
     auto copyVector = vector;
     const auto& v0 = vector[0];
-    const auto normV = hmeigens::detail::twoNorm(vector);
-    // Call the function.
+    auto normVector = vector;
+    const auto normV = hmeigens::detail::normalizeVectorInPlace(normVector);
     const auto returnedValue = hmeigens::detail::makeHouseholderInPlace(copyVector);
     // Capture the values in case the test fails.
     CAPTURE(vector, copyVector, returnedValue);
@@ -116,10 +116,6 @@ static void checkVector(const hmeigens::SquareMatrix::Container& vector) {
     // In terms of variables of this function, calling sum the scalar product of conj(copyVector) and normVector, then
     // normVector-2*copyVector*sum
     // must be (expectedValue/normV, 0., ..., 0.) within testTolerance.
-    auto normVector = vector;
-    for (auto& element : normVector) {
-        element /= normV;
-    }
     const auto applied = applyReflectorForTesting(normVector, copyVector);
     // Check that the first element is phi.
     checkComplexAbs(
@@ -404,6 +400,19 @@ TEST_CASE("Householder vector computation test: the Householder vector is correc
     v = hmeigens::SquareMatrix::Container{
         {min, HMS(0.)},
         {HMS(0.), min}
+    };
+    checkVector(v);
+    // Subnormal norms (that used to break this function before it computed the norm with hmeigens::detail::normalizeVectorInPlace).
+    const auto subnormal = std::scalbn(min, -10);
+    const auto denormMin = std::numeric_limits<hmeigens::Scalar>::denorm_min();
+    v = hmeigens::SquareMatrix::Container{
+        {subnormal, HMS(0.)},
+        {HMS(0.), subnormal}
+    };
+    checkVector(v);
+    v = hmeigens::SquareMatrix::Container{
+        {denormMin, HMS(0.)},
+        {HMS(0.), denormMin}
     };
     checkVector(v);
     // Large disparity in values.
