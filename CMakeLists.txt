@@ -79,6 +79,7 @@ set(HMEIGENS_SOURCES
     detail/algebra_helpers.cpp
     detail/householder.cpp
     eigenvalues_solver.cpp
+    detail/qrgivens.cpp
 )
 list(TRANSFORM HMEIGENS_SOURCES PREPEND src/hmeigens/)
 

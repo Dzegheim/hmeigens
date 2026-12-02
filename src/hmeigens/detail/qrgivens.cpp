@@ -1,0 +1,42 @@
+// Source file for all functions in qrgivens.hpp.
+// All functions are fully documented at their declarations.
+// Definitions (hmeigens::detail):
+//     - shiftWilkinson(const SquareMatrix&, const std::size_t).
+#include "hmeigens/detail/qrgivens.hpp"
+#include "hmeigens/square_matrix.hpp"
+#include "hmeigens/scalar.hpp"
+#include "hmeigens/detail/algebra_helpers.hpp"
+
+#include <cstddef>        // For std::size_t
+#include <complex>        // For std::conj, std::sqrt
+
+// The names of the values cited in the comments and the formulas that are referenced are those used in the documentation of hmeigens::makeUpperTriangularInPlace in eigenvalues_solver.hpp.
+
+// This function basically has to solve a quadratic equation.
+// To avoid severe cancellation the trick is not to apply the base formula z_1,2=(-b+/-sqrt(b^2-4ac))/(2a), but a version of it that avoids subtracting similar quantities.
+// An example is in Numerical Recipes in C (Press & Teukolsky & Vetterling & Flannery, 2nd edition, 2002) section 5.6.
+// Here the equation is solved not in terms of the eigenvalues but in terms of their distance from the element matrix(last, last) in the complex plane.
+// Let the elements of the matrix be
+// m_1 = matrix(last-1, last-1),
+// m_2 = matrix(last-1, last),
+// m_3 = matrix(last, last-1),
+// m = matrix(last, last).
+// The equation is z^2-2bz-c=0 where:
+// - z = eigenvalue-m;
+// - b = (m_1-m)/2;
+// - c = m_2*m_3.
+// The value of q is computed as b+s*delta, where delta is sqrt(b^2+c), and s is 1 if Re(conj(b)*delta) >= 0 and -1 otherwise, so the two quantities add together and the severe cancellation is avoided.
+// Following this q is the "larger" root of the equation, i.e. the distance of the furthest eigenvalue, so the returned value is either m itself if q = 0 (the distance of m from the eigenvalue is 0, so it is the eigenvalue) or m-c/q which is the closest eigenvalue as -c/q is the "smaller" root of the equation.
+hmeigens::Complex hmeigens::detail::shiftWilkinson(const hmeigens::SquareMatrix& matrix, const std::size_t last) {
+    using hmeigens::detail::product;
+    const auto m = matrix(last, last);
+    const auto b = (matrix(last-1, last-1)-m)/HMEIGENS_MAKE_SCALAR(2.);
+    const auto c = product(
+        matrix(last-1, last),
+        matrix(last, last-1)
+    );
+    const auto delta = std::sqrt(product(b,b)+c);
+    const auto q = b + (product(std::conj(b), delta).real() < hmeigens::Scalar{} ? -delta : delta);
+    // Here checking for exactly 0. is warranted as it is the only case that breaks the division.
+    return q == hmeigens::Complex{} ? m : m-c/q;
+}

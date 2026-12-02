@@ -1,0 +1,25 @@
+// File for functions that perform various parts of the shifted QR iteration with Givens rotations.
+// Declarations (hmeigens::detail):
+//     - shiftWilkinson(const SquareMatrix&, const std::size_t).
+#ifndef HMEIGENS_DETAIL_QRGIVENS_HPP
+#define HMEIGENS_DETAIL_QRGIVENS_HPP
+
+#include "hmeigens/square_matrix.hpp"
+#include "hmeigens/scalar.hpp"
+
+#include <cstddef>        // For std::size_t
+/* ----------------------------- */
+/* --------- IMPORTANT --------- */
+/* ----------------------------- */
+//
+// The names of the values cited in the comments and the formulas that are referenced are those used in the documentation of hmeigens::makeUpperTriangularInPlace in eigenvalues_solver.hpp.
+// Note: in the algebra notation indices start at 1, in the code at 0.
+
+namespace hmeigens::detail {
+
+    // This function computes the Wilkinson shift for a matrix taking the 2x2 block (last-1, last-1), (last-1, last), (last, last-1), (last, last).
+    // Note: it must hold that 1 <= last<matrix.size().
+    [[nodiscard]] Complex shiftWilkinson(const SquareMatrix& matrix, const std::size_t last);
+}
+
+#endif
