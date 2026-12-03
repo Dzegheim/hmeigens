@@ -2,7 +2,8 @@
 // All functions are fully documented at their declarations.
 // Definitions (hmeigens::detail):
 //     - shiftWilkinson(const SquareMatrix&, const std::size_t);
-//     - shiftExceptional(const SquareMatrix&, const std::size_t, const std::uint64_t, const std::uint64_t).
+//     - shiftExceptional(const SquareMatrix&, const std::size_t, const std::uint64_t, const std::uint64_t);
+//     - applyShiftInPlace(SquareMatrix&, const Complex, const std::size_t).
 #include "hmeigens/detail/qrgivens.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/scalar.hpp"
@@ -61,4 +62,11 @@ hmeigens::Complex hmeigens::detail::shiftExceptional(const hmeigens::SquareMatri
             HMEIGENS_MAKE_SCALAR(1.)-a,
             a
         };
+}
+
+void hmeigens::detail::applyShiftInPlace(hmeigens::SquareMatrix& matrix, const hmeigens::Complex shift, const std::size_t last) {
+    for (std::size_t i = 0; i <= last; ++i) {
+        matrix(i, i) -= shift;
+    }
+    return;
 }

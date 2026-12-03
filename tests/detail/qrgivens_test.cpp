@@ -3,7 +3,8 @@
 // - constants;
 // - test cases:
 //      - hmeigens::detail::shiftWilkinson;
-//      - hmeigens::detail::shiftExceptional.
+//      - hmeigens::detail::shiftExceptional;
+//      - hmeigens::detail::applyShiftInPlace.
 #include "hmeigens/detail/qrgivens.hpp"
 #include "hmeigens/scalar.hpp"
 #include "hmeigens/constants.hpp"
@@ -20,6 +21,7 @@
 // Readability of tests.
 using hmeigens::test::checkComplexAbs;
 using hmeigens::test::checkRealAbs;
+using hmeigens::test::checkMatrixULPs;
 #define HMS HMEIGENS_MAKE_SCALAR
 
 /* ----------------------------- */
@@ -356,4 +358,110 @@ TEST_CASE("Exceptional shift test: the shift is the expected value.", "[qrgivens
         testTolerance*expected12.real()
     );
 }
+
+/* -------------------------------------------------- */
+/* ------ hmeigens::detail::applyShiftInPlace ------- */
+/* -------------------------------------------------- */
+//
+// Tolerance here is 0 as the operations are correctly rounded, performed on exactly representable values, and have exactly representable results.
+//
+TEST_CASE("Shift test: the shift is applied in the correct location and gives the correct results.", "[qrgivens][detail][applyShiftInPlace]") {
+    // GIVEN a matrix and various shifts
+    // WHEN  hmeigens::detail::applyShiftInPlace applies those shifts
+    // THEN  only the correct positions are altered and the results are correct
+    //
+    // After every shift check, the shift is applied again with opposite sign, and the matrix is compared with the reference one.
+    const hmeigens::SquareMatrix testMatrixReference{
+        {{HMS(1.), HMS(-1.)},   {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
+         {HMS(5.), HMS(-5.)},   {HMS(6.), HMS(-6.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
+         {HMS(9.), HMS(-9.)},   {HMS(10.), HMS(-10.)}, {HMS(11.), HMS(-11.)}, {HMS(12.), HMS(-12.)},
+         {HMS(13.), HMS(-13.)}, {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
+    };
+    auto testMatrix = testMatrixReference;
+    const hmeigens::Complex shift{HMS(20.), HMS(10.)};
+    // Null shift. The matrix must be unchanged.
+    hmeigens::detail::applyShiftInPlace(testMatrix, HMS(0.), 0);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixReference,
+        0
+    );
+    // Last = 0.
+    const hmeigens::SquareMatrix testMatrixExpected1{
+        {{HMS(-19.), HMS(-11.)},   {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
+         {HMS(5.), HMS(-5.)},   {HMS(6.), HMS(-6.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
+         {HMS(9.), HMS(-9.)},   {HMS(10.), HMS(-10.)}, {HMS(11.), HMS(-11.)}, {HMS(12.), HMS(-12.)},
+         {HMS(13.), HMS(-13.)}, {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
+    };
+    hmeigens::detail::applyShiftInPlace(testMatrix, shift, 0);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixExpected1,
+        0
+    );
+    hmeigens::detail::applyShiftInPlace(testMatrix, -shift, 0);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixReference,
+        0
+    );
+    // Last = 1.
+    const hmeigens::SquareMatrix testMatrixExpected2{
+        {{HMS(-19.), HMS(-11.)},   {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
+         {HMS(5.), HMS(-5.)},   {HMS(-14.), HMS(-16.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
+         {HMS(9.), HMS(-9.)},   {HMS(10.), HMS(-10.)}, {HMS(11.), HMS(-11.)}, {HMS(12.), HMS(-12.)},
+         {HMS(13.), HMS(-13.)}, {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
+    };
+    hmeigens::detail::applyShiftInPlace(testMatrix, shift, 1);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixExpected2,
+        0
+    );
+    hmeigens::detail::applyShiftInPlace(testMatrix, -shift, 1);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixReference,
+        0
+    );
+    // Last = 2.
+    const hmeigens::SquareMatrix testMatrixExpected3{
+        {{HMS(-19.), HMS(-11.)},   {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
+         {HMS(5.), HMS(-5.)},   {HMS(-14.), HMS(-16.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
+         {HMS(9.), HMS(-9.)},   {HMS(10.), HMS(-10.)}, {HMS(-9.), HMS(-21.)}, {HMS(12.), HMS(-12.)},
+         {HMS(13.), HMS(-13.)}, {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
+    };
+    hmeigens::detail::applyShiftInPlace(testMatrix, shift, 2);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixExpected3,
+        0
+    );
+    hmeigens::detail::applyShiftInPlace(testMatrix, -shift, 2);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixReference,
+        0
+    );
+    // Last = 3.
+    const hmeigens::SquareMatrix testMatrixExpected4{
+        {{HMS(-19.), HMS(-11.)},   {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
+         {HMS(5.), HMS(-5.)},   {HMS(-14.), HMS(-16.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
+         {HMS(9.), HMS(-9.)},   {HMS(10.), HMS(-10.)}, {HMS(-9.), HMS(-21.)}, {HMS(12.), HMS(-12.)},
+         {HMS(13.), HMS(-13.)}, {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(-4.), HMS(-26.)}}
+    };
+    hmeigens::detail::applyShiftInPlace(testMatrix, shift, 3);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixExpected4,
+        0
+    );
+    hmeigens::detail::applyShiftInPlace(testMatrix, -shift, 3);
+    checkMatrixULPs(
+        testMatrix,
+        testMatrixReference,
+        0
+    );
+}
+
 #undef HMS
