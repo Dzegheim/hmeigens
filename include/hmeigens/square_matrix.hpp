@@ -16,6 +16,7 @@
 //     - <CanBeSize, CanBeSize> at(Row, Col);
 //     - static <CanBeSize> identity(Size);
 //     - norm() const;
+//     - norm(const std::size_t) const;
 //     - adjointInPlace();
 //     - adjoint() const;
 //     - trace() const;
@@ -278,7 +279,18 @@ namespace hmeigens {
         /// The Frobenius norm is used in this project because it is invariant under unitary operations.
         /// @return The Frobenius norm of the matrix as an `hmeigens::Scalar`.
         /// @pre All elements of the matrix must be finite.
+        /// @sa norm(std::size_t)
         [[nodiscard]] Scalar norm() const;
+
+        /// @brief Frobenius norm of the first `amount` rows and columns of the matrix.
+        ///
+        /// The result is identical to calling `hmeigens::SquareMatrix::norm()` on an `amount`-sized matrix constructed by taking the first `amount` elements from the first `amount` rows of the matrix.
+        /// @param amount The size of the sub-block to compute the norm of.
+        /// @return The Frobenius norm of the \f([0, \text{amount})\times[0, \text{amount})\f) sub-block of the matrix.
+        /// @pre All elements of the matrix must be finite.
+        /// @pre `amount <= size()`.
+        /// @sa norm()
+        [[nodiscard]] Scalar norm(const std::size_t amount) const;
 
         /// @brief Transforms a matrix into its adjoint.
         ///

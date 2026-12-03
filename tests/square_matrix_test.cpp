@@ -6,7 +6,7 @@
 //      - constructors hmeigens::SquareMatrix(Size) and hmeigens::SquareMatrix(hmeigens::SquareMatrix::Container&&);
 //      - accessors hmeigens::SquareMatrix::operator() and hmeigens::SquareMatrix::at;
 //      - hmeigens::SquareMatrix::identity;
-//      - hmeigens::SquareMatrix::norm;
+//      - hmeigens::SquareMatrix::norm (both overloads);
 //      - hmeigens::SquareMatrix::adjointInPlace;
 //      - hmeigens::SquareMatrix::adjoint;
 //      - hmeigens::SquareMatrix::trace;
@@ -952,6 +952,60 @@ TEST_CASE("Square matrix test: the Frobenius norm is invariant under unitary sim
         (unitary*testMatrix*unitaryAdj).norm(),
         testMatrix.norm(),
         2*hmeigens::normTolerance(2)
+    );
+}
+
+TEST_CASE("Square matrix test: the Frobenius norm of a sub-block gives the expected values.", "[square_matrix][SquareMatrix][norm_amount]") {
+    // GIVEN a matrix and various amount values
+    // WHEN  hmeigens::SquareMatrix::norm(amount) is called on the matrix
+    // THEN  the result is identical to calling hmeigens::SquareMatrix::norm() on an amount-sized matrix constructed by taking the first amount elements from the first amount rows of the matrix
+    //
+    // Here tolerance is 0 as the functions must produce the same output.
+    //
+    const hmeigens::SquareMatrix testMatrix{
+        {{HMS(1.), HMS(1.)},   {HMS(2.), HMS(2.)},   {HMS(3.), HMS(3.)},   {HMS(4.), HMS(4.)},
+         {HMS(5.), HMS(5.)},   {HMS(6.), HMS(6.)},   {HMS(7.), HMS(7.)},   {HMS(8.), HMS(8.)},
+         {HMS(9.), HMS(9.)},   {HMS(10.), HMS(10.)}, {HMS(11.), HMS(11.)}, {HMS(12.), HMS(12.)},
+         {HMS(13.), HMS(13.)}, {HMS(14.), HMS(14.)}, {HMS(15.), HMS(15.)}, {HMS(16.), HMS(16.)}}
+    };
+    const hmeigens::SquareMatrix testMatrixSub1{
+        {{HMS(1.), HMS(1.)}}
+    };
+    const hmeigens::SquareMatrix testMatrixSub2{
+        {{HMS(1.), HMS(1.)}, {HMS(2.), HMS(2.)},
+         {HMS(5.), HMS(5.)}, {HMS(6.), HMS(6.)}}
+    };
+    const hmeigens::SquareMatrix testMatrixSub3{
+        {{HMS(1.), HMS(1.)}, {HMS(2.), HMS(2.)},   {HMS(3.), HMS(3.)},
+         {HMS(5.), HMS(5.)}, {HMS(6.), HMS(6.)},   {HMS(7.), HMS(7.)},
+         {HMS(9.), HMS(9.)}, {HMS(10.), HMS(10.)}, {HMS(11.), HMS(11.)}}
+    };
+    // Case amount = 0. No computation.
+    checkRealULPs(
+        testMatrix.norm(0),
+        HMS(0.),
+        0
+    );
+    // Cases that perform work.
+    checkRealULPs(
+        testMatrix.norm(1),
+        testMatrixSub1.norm(),
+        0
+    );
+    checkRealULPs(
+        testMatrix.norm(2),
+        testMatrixSub2.norm(),
+        0
+    );
+    checkRealULPs(
+        testMatrix.norm(3),
+        testMatrixSub3.norm(),
+        0
+    );
+    checkRealULPs(
+        testMatrix.norm(4),
+        testMatrix.norm(),
+        0
     );
 }
 

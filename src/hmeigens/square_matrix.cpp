@@ -3,6 +3,7 @@
 // Definitions (hmeigens::SquareMatrix):
 //     - SquareMatrix(Container&&);
 //     - norm() const;
+//     - norm(const std::size_t) const;
 //     - adjointInPlace();
 //     - adjoint() const;
 //     - trace() const.
@@ -15,6 +16,7 @@
 #include <utility>     // For std::move
 #include <cstddef>     // For std::size_t
 #include <complex>     // For std::conj
+#include <span>
 
 hmeigens::SquareMatrix::SquareMatrix(hmeigens::SquareMatrix::Container&& body) :
     // Size must be checked before body is moved into the square matrix, as it needs to be a valid one.
@@ -25,6 +27,15 @@ hmeigens::Scalar hmeigens::SquareMatrix::norm() const {
     // The Frobenius norm is equivalent to the 2-norm of a vector holding all the elements of the matrix.
     // The body_ is just an hmeigens::SquareMatrix::Container. The order of the elements here does not matter.
     return hmeigens::detail::twoNorm(body_);
+}
+
+hmeigens::Scalar hmeigens::SquareMatrix::norm(const std::size_t amount) const {
+    hmeigens::Scalar norm{};
+    // Since body_ is row-major this function goes row by row and passes the elements it needs as a span, as only those are contiguous.
+    for (std::size_t row = 0; row < amount; ++row) {
+        norm = hmeigens::detail::twoNorm(std::span{&(*this)(row, 0), amount}, norm);
+    }
+    return norm;
 }
 
 hmeigens::SquareMatrix& hmeigens::SquareMatrix::adjointInPlace() {
