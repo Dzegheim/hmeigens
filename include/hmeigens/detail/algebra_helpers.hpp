@@ -1,6 +1,6 @@
 // File for functions that perform algebraic operations on complex numbers.
 // Declarations (hmeigens::detail):
-//     - twoNorm(std::span<const Complex>);
+//     - twoNorm(std::span<const Complex>, Scalar);
 //     - complexUnitVector(Complex);
 //     - product(const Complex, const Complex);
 //     - scaleComplex(const Complex, const int);
@@ -17,7 +17,9 @@
 namespace hmeigens::detail {
     
     // Euclidean 2-norm of a vector of complex numbers.
-    [[nodiscard]] Scalar twoNorm(std::span<const Complex> vector);
+    // The parameter norm is the starting value, so that the output of the function is sqrt(norm^2+||vector||^2).
+    // If norm < 0. the starting value is taken as std::abs(norm).
+    [[nodiscard]] Scalar twoNorm(std::span<const Complex> vector, Scalar norm = {});
 
     // Gets the complex unit vector of a given complex number, i.e. the unit-length complex number in the direction of input.
     // If input is exactly (0.; 0.) it returns (1.; 0.).

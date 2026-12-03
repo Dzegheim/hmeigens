@@ -1,7 +1,7 @@
 // Source file for all functions in algebra_helpers.hpp.
 // All functions are fully documented at their declarations.
 // Definitions (hmeigens::detail):
-//     - twoNorm(std::span<const Complex>);
+//     - twoNorm(std::span<const Complex>, Scalar);
 //     - complexUnitVector(Complex);
 //     - scaleComplex(const Complex, const int);
 //     - normalizeVectorInPlace(std::span<Complex>).
@@ -26,10 +26,10 @@
 // An equivalent form is to use std::hypot. For 2 complex numbers z1 = (x1, y1), z2=(x2, y2), if X=hypot(x1, y1) = sqrt(x1^2+y1^2), then hypot(X, hypot(x2, y2)) = sqrt(X^2 + x2^2 + y2^2), which is the norm.
 // ---------------------------------------------
 // Of course std::hypot is slower, but this implementation cannot explode to infinity in the middle of the computation.
-// The norm of a matrix needs to be computed only once in the triangularization process, so it being slower does not really matter.
+// The norm of a matrix needs to be computed only a very limited number of times in the triangularization process, so it being slower does not really matter.
 // The 2-norm of a vector is O(n), and is computed O(n) times for each transformation of a matrix to upper Hessenberg, so this is an O(n^2) use in a process which is O(n^3). It being slower does not really matter.
-hmeigens::Scalar hmeigens::detail::twoNorm(std::span<const hmeigens::Complex> vector) {
-    hmeigens::Scalar norm = HMEIGENS_MAKE_SCALAR(0.);
+hmeigens::Scalar hmeigens::detail::twoNorm(std::span<const hmeigens::Complex> vector, hmeigens::Scalar norm) {
+    norm = std::abs(norm);
     for(const auto& z : vector) {
         norm = std::hypot(std::hypot(z.real(), z.imag()), norm);
     }

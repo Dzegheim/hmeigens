@@ -117,6 +117,111 @@ TEST_CASE("2-norm test: containers whose length isn't a perfect square.", "[alge
     );
 }
 
+TEST_CASE("2-norm test: non-null starting value.", "[algebra_helpers][detail][twoNorm]") {
+    // GIVEN a non-null starting value for the norm
+    // WHEN  the 2-norm of various kinds of vectors is computed
+    // THEN  it is the expected value
+    //
+    // Empty container. Must be exactly unchanged.
+    // Minimum value.
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container{},
+            denormMin
+        ),
+        denormMin,
+        0
+    );
+    // Maximum value.
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container{},
+            max
+        ),
+        max,
+        0
+    );
+    // Generic value.
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container{},
+            HMS(67.)
+        ),
+        HMS(67.),
+        0
+    );
+    // Negative value.
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container{},
+            HMS(-67.)
+        ),
+        HMS(67.),
+        0
+    );
+    // Zero-filled container. Must be exact.
+    // Minimum value.
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container(4),
+            denormMin
+        ),
+        denormMin,
+        0
+    );
+    // Maximum value.
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container(4),
+            max
+        ),
+        max,
+        0
+    );
+    // Generic value.
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container(4),
+            HMS(67.)
+        ),
+        HMS(67.),
+        0
+    );
+    // Arbitrary container.
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container{
+                {HMS(3.), HMS(0.)}, {HMS(0.), HMS(4.)}
+            },
+            HMS(12.)
+        ),
+        HMS(13.),
+        hmeigens::normTolerance(3)
+    );
+    // Extremes. Tolerance has a +1 for the roundings in the expected value.
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container{
+                max/HMS(2.)
+            },
+            max/HMS(2.)
+        ),
+        max/HMS(2.)*std::sqrt(HMS(2.)),
+        hmeigens::normTolerance(2)+1
+    );
+    checkRealULPs(
+        hmeigens::detail::twoNorm(
+            hmeigens::SquareMatrix::Container{
+                min
+            },
+            min
+        ),
+        min*std::sqrt(HMS(2.)),
+        hmeigens::normTolerance(2)+1
+    );
+    // No subnormal elements as they have reduced precision and checking with ULPs is basically meaningless. Where full precision is needed the "safe" norm is computed with hmeigens::detail::normalizeVectorInPlace, which scales the elements before calling this function.
+}
+
 
 /* ------------------------------------------------ */
 /* ------ hmeigens::detail::complexUnitVector ----- */
