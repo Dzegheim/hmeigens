@@ -26,6 +26,7 @@
 using hmeigens::test::checkComplexULPs;
 using hmeigens::test::checkComplexAbs;
 using hmeigens::test::checkRealAbs;
+using hmeigens::test::checkMatrixULPs;
 #define HMS HMEIGENS_MAKE_SCALAR
 
 /* --------------------------------------------- */
@@ -50,22 +51,6 @@ static const hmeigens::Scalar belowOne = std::nextafter(HMS(1.), HMS(0.));
 /* ------------------ Helpers ------------------ */
 /* --------------------------------------------- */
 //
-// This helper checks that two matrices are element-by-element within toleranceULPs of each other.
-static void checkMatrixULPs(const hmeigens::SquareMatrix& toCheck, const hmeigens::SquareMatrix& expected, const std::uint64_t toleranceULPs) {
-    REQUIRE(toCheck.size() == expected.size());
-    for (std::size_t row = 0; row < toCheck.size(); ++row) {
-        for (std::size_t col = 0; col < toCheck.size(); ++col) {
-            CAPTURE(row, col);
-            checkComplexULPs(
-                toCheck(row, col),
-                expected(row, col),
-                toleranceULPs
-            );
-        }
-    }
-    return;
-}
-
 // This helper produces an std::vector holding every matrix power of its input from 0 (identity matrix) to size.
 // The original matrix is copied in position 1 as it would be copied in the test case anyway.
 static std::vector<hmeigens::SquareMatrix> matrixPowers(const hmeigens::SquareMatrix& matrix) {

@@ -3,12 +3,15 @@
 // - hmeigens::test::checkRealULPs;
 // - hmeigens::test::checkComplexULPs;
 // - hmeigens::test::checkRealAbs;
-// - hmeigens::test::checkComplexAbs.
+// - hmeigens::test::checkComplexAbs;
+// - hmeigens::test::checkMatrixULPs.
 #ifndef HMEIGENS_TEST_COMPARISON_HELPERS_HPP
 #define HMEIGENS_TEST_COMPARISON_HELPERS_HPP
 
 #include "hmeigens/scalar.hpp"
+#include "hmeigens/square_matrix.hpp"
 
+#include <cstddef>     // For std::size_t
 #include <cstdint>     // For std::uint64_t
 
 #include <catch2/catch_test_macros.hpp>
@@ -53,6 +56,17 @@ namespace hmeigens::test {
         const Complex expected,
         // How much can each part (re, im) be apart.
         const Scalar tolerance);
+
+    // This helper checks that two matrices are element-by-element within toleranceULPs of each other.
+    inline void checkMatrixULPs(
+        // The matrix to be checked.
+        const SquareMatrix& toCheck,
+        // The expected matrix.
+        const SquareMatrix& expected,
+        // How many ULPs can each part (re, im) of each element be apart.
+        const std::uint64_t toleranceULPs
+    );
+
 }
 
 /* ----------------------------- */
@@ -94,6 +108,21 @@ inline void hmeigens::test::checkComplexAbs(const hmeigens::Complex toCheck, con
     hmeigens::test::checkRealAbs(toCheck.real(), expected.real(), tolerance);
     // Imaginary part check.
     hmeigens::test::checkRealAbs(toCheck.imag(), expected.imag(), tolerance);
+    return;
+}
+
+inline void hmeigens::test::checkMatrixULPs(const hmeigens::SquareMatrix& toCheck, const hmeigens::SquareMatrix& expected, const std::uint64_t toleranceULPs) {
+    REQUIRE(toCheck.size() == expected.size());
+    for (std::size_t row = 0; row < toCheck.size(); ++row) {
+        for (std::size_t col = 0; col < toCheck.size(); ++col) {
+            CAPTURE(row, col);
+            hmeigens::test::checkComplexULPs(
+                toCheck(row, col),
+                expected(row, col),
+                toleranceULPs
+            );
+        }
+    }
     return;
 }
 
