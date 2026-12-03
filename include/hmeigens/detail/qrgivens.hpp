@@ -18,7 +18,9 @@
 namespace hmeigens::detail {
 
     // This function computes the Wilkinson shift for a matrix taking the 2x2 block (last-1, last-1), (last-1, last), (last, last-1), (last, last).
-    // Note: it must hold that 1 <= last<matrix.size().
+    // Note: it must hold that 1 <= last < matrix.size().
+    // Note: matrix must be finite as per hmeigens::isFinite().
+    // Note: large matrix entries, i.e. about the square root of the largest hmeigens::Scalar in modulus or larger, may break the computation. This function assumes that matrix was handled by hmeigens::scaleByLargestInPlace.
     [[nodiscard]] Complex shiftWilkinson(const SquareMatrix& matrix, const std::size_t last);
 }
 

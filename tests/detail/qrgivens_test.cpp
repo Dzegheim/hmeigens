@@ -47,6 +47,7 @@ TEST_CASE("Wilkinson shift test: the shift is the expected value.", "[qrgivens][
     // THEN  the value is the expected one
     //
     // Another case verifies that the function takes the correct portion of the matrix as input. Here all cases are 2x2 for brevity.
+    // Here q and delta are those described in the function's definition in qrgivens.cpp.
     //
     // Triangulars. Expected is the bottom right entry.
     // Null.
@@ -179,7 +180,7 @@ TEST_CASE("Wilkinson shift test: the shift is the expected value.", "[qrgivens][
         ),
         HMS(2.),
         testTolerance*HMS(2.)
-    );   
+    );
 }
 
 TEST_CASE("Wilkinson shift test: the shift is computed on the correct part of the matrix.", "[qrgivens][detail][shiftWilkinson]") {
