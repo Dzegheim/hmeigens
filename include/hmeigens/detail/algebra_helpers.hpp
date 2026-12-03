@@ -2,11 +2,11 @@
 // Declarations (hmeigens::detail):
 //     - twoNorm(std::span<const Complex>);
 //     - complexUnitVector(Complex);
-//     - product(const Complex&, const Complex&);
+//     - product(const Complex, const Complex);
 //     - scaleComplex(const Complex, const int);
 //     - normalizeVectorInPlace(std::span<Complex>).
 // Definitions (hmeigens::detail):
-//     - product(const Complex&, const Complex&).
+//     - product(const Complex, const Complex).
 #ifndef HMEIGENS_DETAIL_ALGEBRA_HELPERS_HPP
 #define HMEIGENS_DETAIL_ALGEBRA_HELPERS_HPP
 
@@ -29,7 +29,7 @@ namespace hmeigens::detail {
     // This is because the standard version may perform safety checks on the finiteness of numbers. Those checks are not needed here, as the finiteness of the matrix elements is a prerequisite this code will enforce in the eigenvalue search. Those checks, though not required, may happen, and slow the calculations down.
     // The inputs of this function must be finite.
     // Why not operator*? Because it conflicts with the standard one. It's all fine and dandy in hmeigens::detail, but in hmeigens the compiler resolves to the standard one and the speedup is lost, so product it is.
-    [[nodiscard]] Complex product(const Complex& l, const Complex& r);
+    [[nodiscard]] Complex product(const Complex l, const Complex r);
 
     // This function multiplies a complex number by 2^exponent.
     // Inputs must be finite, output may over/underflow.
@@ -50,7 +50,7 @@ namespace hmeigens::detail {
 //
 // All functions are fully documented at their declarations.
 //
-inline hmeigens::Complex hmeigens::detail::product(const hmeigens::Complex& l, const hmeigens::Complex& r) {
+inline hmeigens::Complex hmeigens::detail::product(const hmeigens::Complex l, const hmeigens::Complex r) {
     const auto lRe = l.real();
     const auto lIm = l.imag();
     const auto rRe = r.real();
