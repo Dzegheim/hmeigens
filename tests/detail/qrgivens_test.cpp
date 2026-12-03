@@ -2,13 +2,17 @@
 // Sections:
 // - constants;
 // - test cases:
-//      - hmeigens::detail::shiftWilkinson.
+//      - hmeigens::detail::shiftWilkinson;
+//      - hmeigens::detail::shiftExceptional.
 #include "hmeigens/detail/qrgivens.hpp"
 #include "hmeigens/scalar.hpp"
 #include "hmeigens/constants.hpp"
 #include "hmeigens/square_matrix.hpp"
 
 #include "../comparison_helpers.hpp"
+
+#include <limits>       // For std::numeric_limits
+#include <cstdint>      // For std::uint64_t
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -235,4 +239,121 @@ TEST_CASE("Wilkinson shift test: the shift is computed on the correct part of th
     );
 }
 
+/* -------------------------------------------------- */
+/* ------- hmeigens::detail::shiftExceptional ------- */
+/* -------------------------------------------------- */
+//
+// Note: all the tests of this function are value tests. It does not access the individual elements of the matrix, but just computes the norm of the sub-block, whose correctness is tested elsewhere and here just affects the value.
+//
+TEST_CASE("Exceptional shift test: the shift is the expected value.", "[qrgivens][detail][shiftExceptional]") {
+    // GIVEN a matrix
+    // WHEN  the exceptional shift is computed on it
+    // THEN  it is the expected value
+    //
+    // Tolerance is the same as for the Wilkinson shift tests.
+    // Here the "size of the expected value" is the absolute value of the largest part of the expected complex number.
+    //
+    using hmeigens::detail::shiftExceptional;
+    // Degenerate case: null matrix. Must be exact.
+    checkComplexAbs(
+        shiftExceptional(hmeigens::SquareMatrix{5}, 3, 5, 80),
+        HMS(0.),
+        0
+    );
+    //
+    // Here the matrix has elements so that the norm of every sub-block is exact. The norms are respectively 3., 5., 13., 85. for last 0, 1, 2, 3.
+    const hmeigens::SquareMatrix testMatrix{
+        {HMS(3.), HMS(4.), HMS(12.), HMS(84.),
+         HMS(0.), HMS(0.), HMS(0.),  HMS(0.),
+         HMS(0.), HMS(0.), HMS(0.),  HMS(0.),
+         HMS(0.), HMS(0.), HMS(0.),  HMS(0.)}
+    };
+    // All expected values are computed by hand from the formula
+    // sigma = ||M||/(n+chi)*(1-a; a),
+    // where a = chi/(attemptsLimit+1), n=last+1, and chi is attempt.
+    //
+    // Here last = 2, attemptsLimit = 5.
+    // Various values of attempt: 1 to 5 in order.
+    const auto expected1 = hmeigens::Complex{HMS(65.)/HMS(24.), HMS(13.)/HMS(24.)};
+    const auto expected2 = hmeigens::Complex{HMS(26.)/HMS(15.), HMS(13.)/HMS(15.)};
+    const auto expected3 = hmeigens::Complex{HMS(13.)/HMS(12.), HMS(13.)/HMS(12.)};
+    const auto expected4 = hmeigens::Complex{HMS(13.)/HMS(21.), HMS(26.)/HMS(21.)};
+    const auto expected5 = hmeigens::Complex{HMS(13.)/HMS(48.), HMS(65.)/HMS(48.)};
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 2, 1, 5),
+        expected1,
+        testTolerance*expected1.real()
+    );
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 2, 2, 5),
+        expected2,
+        testTolerance*expected2.real()
+    );
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 2, 3, 5),
+        expected3,
+        testTolerance*expected3.real()
+    );
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 2, 4, 5),
+        expected4,
+        testTolerance*expected4.imag()
+    );
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 2, 5, 5),
+        expected5,
+        testTolerance*expected5.imag()
+    );
+    // Here attempt = 1, attemptsLimit = 5.
+    // Various values of last: 0 to 3 in order.
+    const auto expected6 = hmeigens::Complex{HMS(5.)/HMS(4.), HMS(1.)/HMS(4.)};
+    const auto expected7 = hmeigens::Complex{HMS(25.)/HMS(18.), HMS(5.)/HMS(18.)};
+    // Same as expected1. Left commented for completeness.
+    //const auto expected8 = hmeigens::Complex{HMS(65.)/HMS(24.), HMS(13.)/HMS(24.)};
+    const auto expected9 = hmeigens::Complex{HMS(85.)/HMS(6.), HMS(17.)/HMS(6.)};
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 0, 1, 5),
+        expected6,
+        testTolerance*expected6.real()
+    );
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 1, 1, 5),
+        expected7,
+        testTolerance*expected7.real()
+    );
+    //checkComplexAbs(
+    //    shiftExceptional(testMatrix, 2, 1, 5),
+    //    expected8,
+    //    testTolerance*expected8.real()
+    //);
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 3, 1, 5),
+        expected9,
+        testTolerance*expected9.real()
+    );
+    // Here attempt = 1, last = 3.
+    // Various values of attemptsLimit: 1 and 2.
+    const auto expected10 = hmeigens::Complex{HMS(17.)/HMS(2.), HMS(17.)/HMS(2.)};
+    const auto expected11 = hmeigens::Complex{HMS(34.)/HMS(3.), HMS(17.)/HMS(3.)};
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 3, 1, 1),
+        expected10,
+        testTolerance*expected10.real()
+    );
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 3, 1, 2),
+        expected11,
+        testTolerance*expected11.real()
+    );
+    // No wraparound: attemptsLimit is the largest it can be.
+    // Here attempt = 1, last = 2.
+    const auto max = std::numeric_limits<std::uint64_t>::max();
+    const auto uismax = static_cast<hmeigens::Scalar>(max);
+    const auto expected12 = hmeigens::Complex{HMS(13.)/HMS(4.), HMS(13.)/HMS(4.)/(uismax+HMS(1.))};
+    checkComplexAbs(
+        shiftExceptional(testMatrix, 2, 1, max),
+        expected12,
+        testTolerance*expected12.real()
+    );
+}
 #undef HMS

@@ -1,13 +1,15 @@
 // Source file for all functions in qrgivens.hpp.
 // All functions are fully documented at their declarations.
 // Definitions (hmeigens::detail):
-//     - shiftWilkinson(const SquareMatrix&, const std::size_t).
+//     - shiftWilkinson(const SquareMatrix&, const std::size_t);
+//     - shiftExceptional(const SquareMatrix&, const std::size_t, const std::uint64_t, const std::uint64_t).
 #include "hmeigens/detail/qrgivens.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/scalar.hpp"
 #include "hmeigens/detail/algebra_helpers.hpp"
 
 #include <cstddef>        // For std::size_t
+#include <cstdint>        // For std::uint64_t
 #include <complex>        // For std::conj, std::sqrt
 
 // The names of the values cited in the comments and the formulas that are referenced are those used in the documentation of hmeigens::makeUpperTriangularInPlace in eigenvalues_solver.hpp.
@@ -39,4 +41,24 @@ hmeigens::Complex hmeigens::detail::shiftWilkinson(const hmeigens::SquareMatrix&
     const auto q = b + (product(std::conj(b), delta).real() < hmeigens::Scalar{} ? -delta : delta);
     // Here checking for exactly 0. is warranted as it is the only case that breaks the division.
     return q == hmeigens::Complex{} ? m : m-c/q;
+}
+
+hmeigens::Complex hmeigens::detail::shiftExceptional(const hmeigens::SquareMatrix& matrix, const std::size_t last, const std::uint64_t attempt, const std::uint64_t attemptsLimit) {
+    const auto chi = static_cast<hmeigens::Scalar>(attempt);
+    // In the formula this is chi/(attemptsLimit+1).
+    // The addition is performed in floating point so attemptsLimit cannot wrap.
+    const auto a = chi/(static_cast<hmeigens::Scalar>(attemptsLimit)+HMEIGENS_MAKE_SCALAR(1.));
+    // Here last is at most size()-1, so last+1 can never wrap as size() is valid.
+    return // For each element of the formula:
+        matrix.norm(last+1)/               // ||M||;
+        (
+            static_cast<hmeigens::Scalar>(
+                last+1                     // n.
+            )+
+            chi
+        )*
+        hmeigens::Complex{
+            HMEIGENS_MAKE_SCALAR(1.)-a,
+            a
+        };
 }
