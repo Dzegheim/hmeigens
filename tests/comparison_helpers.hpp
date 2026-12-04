@@ -4,7 +4,8 @@
 // - hmeigens::test::checkComplexULPs;
 // - hmeigens::test::checkRealAbs;
 // - hmeigens::test::checkComplexAbs;
-// - hmeigens::test::checkMatrixULPs.
+// - hmeigens::test::checkMatrixULPs;
+// - hmeigens::test::checkMatrixAbs.
 #ifndef HMEIGENS_TEST_COMPARISON_HELPERS_HPP
 #define HMEIGENS_TEST_COMPARISON_HELPERS_HPP
 
@@ -67,6 +68,16 @@ namespace hmeigens::test {
         const std::uint64_t toleranceULPs
     );
 
+    // This helper checks that two matrices are element-by-element within the expected tolerance of one another in absolute value.
+    inline void checkMatrixAbs(
+        // The matrix to be checked.
+        const SquareMatrix& toCheck,
+        // The expected matrix.
+        const SquareMatrix& expected,
+        // How much can each part (re, im) of each element be apart.
+        const Scalar tolerance
+    );
+
 }
 
 /* ----------------------------- */
@@ -120,6 +131,21 @@ inline void hmeigens::test::checkMatrixULPs(const hmeigens::SquareMatrix& toChec
                 toCheck(row, col),
                 expected(row, col),
                 toleranceULPs
+            );
+        }
+    }
+    return;
+}
+
+inline void hmeigens::test::checkMatrixAbs(const hmeigens::SquareMatrix& toCheck, const hmeigens::SquareMatrix& expected, const hmeigens::Scalar tolerance) {
+    REQUIRE(toCheck.size() == expected.size());
+    for (std::size_t row = 0; row < toCheck.size(); ++row) {
+        for (std::size_t col = 0; col < toCheck.size(); ++col) {
+            CAPTURE(row, col);
+            hmeigens::test::checkComplexAbs(
+                toCheck(row, col),
+                expected(row, col),
+                tolerance
             );
         }
     }
