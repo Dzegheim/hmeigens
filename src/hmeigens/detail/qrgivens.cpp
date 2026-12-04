@@ -3,7 +3,8 @@
 // Definitions (hmeigens::detail):
 //     - shiftWilkinson(const SquareMatrix&, const std::size_t);
 //     - shiftExceptional(const SquareMatrix&, const std::size_t, const std::uint64_t, const std::uint64_t);
-//     - applyShiftInPlace(SquareMatrix&, const Complex, const std::size_t).
+//     - applyShiftInPlace(SquareMatrix&, const Complex, const std::size_t);
+//     - getGivens(const Complex, const Complex).
 #include "hmeigens/detail/qrgivens.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/scalar.hpp"
@@ -12,6 +13,8 @@
 #include <cstddef>        // For std::size_t
 #include <cstdint>        // For std::uint64_t
 #include <complex>        // For std::conj, std::sqrt
+#include <cmath>          // For std::hypot
+#include <array>
 
 // The names of the values cited in the comments and the formulas that are referenced are those used in the documentation of hmeigens::makeUpperTriangularInPlace in eigenvalues_solver.hpp.
 
@@ -69,4 +72,28 @@ void hmeigens::detail::applyShiftInPlace(hmeigens::SquareMatrix& matrix, const h
         matrix(i, i) -= shift;
     }
     return;
+}
+
+hmeigens::detail::Givens hmeigens::detail::getGivens(const hmeigens::Complex m1, const hmeigens::Complex m2) {
+    std::array<hmeigens::Complex, 2> v{m1, m2};
+    const auto rho = hmeigens::detail::normalizeVectorInPlace(v);
+    // It's important to use m1, as v[0] could underflow to 0. during normalization.
+    const auto phi = hmeigens::detail::complexUnitVector(m1);
+    // Here checking for exactly 0. is warranted as it is the only case that breaks the formula.
+    // If rho is 0. the rotation is the identity.
+    return
+        rho == hmeigens::Scalar{} ?
+        hmeigens::detail::Givens{
+            HMEIGENS_MAKE_SCALAR(1.),
+            hmeigens::Complex{HMEIGENS_MAKE_SCALAR(0.)},
+            hmeigens::Complex{HMEIGENS_MAKE_SCALAR(0.)}
+        } : // For each element of the formula:
+        hmeigens::detail::Givens{
+            std::hypot(v[0].real(), v[0].imag()), // c;
+            hmeigens::detail::product(
+                -phi,
+                std::conj(v[1])
+            ),                                    // s;
+            phi*rho                               // r.
+        };
 }

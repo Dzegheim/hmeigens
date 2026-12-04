@@ -4,7 +4,8 @@
 // - test cases:
 //      - hmeigens::detail::shiftWilkinson;
 //      - hmeigens::detail::shiftExceptional;
-//      - hmeigens::detail::applyShiftInPlace.
+//      - hmeigens::detail::applyShiftInPlace;
+//      - hmeigens::detail::getGivens.
 #include "hmeigens/detail/qrgivens.hpp"
 #include "hmeigens/scalar.hpp"
 #include "hmeigens/constants.hpp"
@@ -14,13 +15,19 @@
 
 #include <limits>       // For std::numeric_limits
 #include <cstdint>      // For std::uint64_t
+#include <cmath>        // For std::sqrt, std::abs
+#include <complex>      // For std::conj
+#include <algorithm>    // For std::max
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 // Readability of tests.
-using hmeigens::test::checkComplexAbs;
 using hmeigens::test::checkRealAbs;
+using hmeigens::test::checkComplexAbs;
+using hmeigens::test::checkMatrixAbs;
+using hmeigens::test::checkRealULPs;
+using hmeigens::test::checkComplexULPs;
 using hmeigens::test::checkMatrixULPs;
 #define HMS HMEIGENS_MAKE_SCALAR
 
@@ -38,6 +45,9 @@ using hmeigens::test::checkMatrixULPs;
 // See householder_test.cpp for the reasoning.
 // IMPORTANT: this value must be multiplied by the size of the expected value.
 constexpr hmeigens::Scalar testTolerance = HMS(100.)*hmeigens::epsilon;
+
+constexpr hmeigens::Scalar max = std::numeric_limits<hmeigens::Scalar>::max();
+constexpr hmeigens::Scalar denormMin = std::numeric_limits<hmeigens::Scalar>::denorm_min();
 
 /* -------------------------------------------------- */
 /* ------------------- Test cases ------------------- */
@@ -349,11 +359,11 @@ TEST_CASE("Exceptional shift test: the shift is the expected value.", "[qrgivens
     );
     // No wraparound: attemptsLimit is the largest it can be.
     // Here attempt = 1, last = 2.
-    const auto max = std::numeric_limits<std::uint64_t>::max();
-    const auto uismax = static_cast<hmeigens::Scalar>(max);
+    const auto maxui64 = std::numeric_limits<std::uint64_t>::max();
+    const auto uismax = static_cast<hmeigens::Scalar>(maxui64);
     const auto expected12 = hmeigens::Complex{HMS(13.)/HMS(4.), HMS(13.)/HMS(4.)/(uismax+HMS(1.))};
     checkComplexAbs(
-        shiftExceptional(testMatrix, 2, 1, max),
+        shiftExceptional(testMatrix, 2, 1, maxui64),
         expected12,
         testTolerance*expected12.real()
     );
@@ -461,6 +471,140 @@ TEST_CASE("Shift test: the shift is applied in the correct location and gives th
         testMatrix,
         testMatrixReference,
         0
+    );
+}
+
+/* -------------------------------------------------- */
+/* ---------- hmeigens::detail::getGivens ----------- */
+/* -------------------------------------------------- */
+//
+TEST_CASE("Givens rotations test: the values of the rotation components match the expected ones.", "[qrgivens][detail][getGivens]") {
+    // GIVEN two complex numbers m1, m2
+    // WHEN  hmeigens::detail::getGivens computes c, s, r
+    // THEN  the values of the trio are correct
+    //
+    // All expected values are computed by hand.
+    //
+    // Manually built identity. Exact result.
+    // Case m1 = (0.; 0.), m2 = (0.; 0.).
+    const auto [c1, s1, r1] = hmeigens::detail::getGivens(HMS(0.), HMS(0.));
+    checkRealULPs(c1, HMS(1.), 0);
+    checkComplexULPs(s1, HMS(0.), 0);
+    checkComplexULPs(r1, HMS(0.), 0);
+    // Already zero below the diagonal, nothing to rotate.
+    // Real m1 = (2.; 0.), m2 = (0.; 0.).
+    const auto [c2, s2, r2] = hmeigens::detail::getGivens(HMS(2.), HMS(0.));
+    checkRealAbs(c2, HMS(1.), testTolerance);
+    checkComplexAbs(s2, HMS(0.), testTolerance);
+    checkComplexAbs(r2, HMS(2.), testTolerance*HMS(2.));
+    // Complex m1 = (3.; 4.), m2 = (0.; 0.).
+    const auto [c3, s3, r3] = hmeigens::detail::getGivens(
+        {HMS(3.), HMS(4.)},
+        {HMS(0.), HMS(0.)}
+    );
+    checkRealAbs(c3, HMS(1.), testTolerance);
+    checkComplexAbs(s3, HMS(0.), testTolerance);
+    checkComplexAbs(r3, {HMS(3.), HMS(4.)}, testTolerance*HMS(4.));
+    // Special case with m1 = (0.; 0.), generic m2.
+    const auto [c4, s4, r4] = hmeigens::detail::getGivens(
+        {HMS(0.), HMS(0.)},
+        {HMS(4.), HMS(-3.)}
+    );
+    checkRealAbs(c4, HMS(0.), testTolerance);
+    checkComplexAbs(s4, {HMS(-4.)/HMS(5.), HMS(-3.)/HMS(5.)}, testTolerance);
+    checkComplexAbs(r4, {HMS(5.), HMS(0.)}, testTolerance*HMS(5.));
+    // Generic values.
+    // Reals.
+    const auto [c5, s5, r5] = hmeigens::detail::getGivens(
+        {HMS(3.), HMS(0.)},
+        {HMS(4.), HMS(0.)}
+    );
+    checkRealAbs(c5, HMS(3.)/HMS(5.), testTolerance);
+    checkComplexAbs(s5, {HMS(-4.)/HMS(5.), HMS(0.)}, testTolerance);
+    checkComplexAbs(r5, {HMS(5.), HMS(0.)}, testTolerance*HMS(5.));
+    const auto [c6, s6, r6] = hmeigens::detail::getGivens(
+        {HMS(-3.), HMS(0.)},
+        {HMS(4.), HMS(0.)}
+    );
+    checkRealAbs(c6, HMS(3.)/HMS(5.), testTolerance);
+    checkComplexAbs(s6, {HMS(4.)/HMS(5.), HMS(0.)}, testTolerance);
+    checkComplexAbs(r6, {HMS(-5.), HMS(0.)}, testTolerance*HMS(5.));
+    // Complex.
+    const auto [c7, s7, r7] = hmeigens::detail::getGivens(
+        {HMS(-3.), HMS(4.)},
+        {HMS(12.), HMS(-84.)}
+    );
+    checkRealAbs(c7, HMS(1.)/HMS(17.), testTolerance);
+    checkComplexAbs(s7, {HMS(372.)/HMS(425.), HMS(12.)/HMS(25.)}, testTolerance);
+    checkComplexAbs(r7, {HMS(-51.), HMS(68.)}, testTolerance*HMS(68.));
+    // Extremes.
+    // Small values. Tolerance for subnormals is the subnormal min itself, multiplying it by testTolerance would underflow.
+    const auto [c8, s8, r8] = hmeigens::detail::getGivens(
+        {HMS(3.)*denormMin, HMS(0.)},
+        {HMS(4.)*denormMin, HMS(0.)}
+    );
+    checkRealAbs(c8, HMS(3.)/HMS(5.), testTolerance);
+    checkComplexAbs(s8, {HMS(-4.)/HMS(5.), HMS(0.)}, testTolerance);
+    checkComplexAbs(r8, {HMS(5.)*denormMin, HMS(0.)}, denormMin);
+    // Smallest values.
+    const auto [c9, s9, r9] = hmeigens::detail::getGivens(
+        {denormMin, HMS(0.)},
+        {HMS(0.), denormMin}
+    );
+    checkRealAbs(c9, HMS(1.)/std::sqrt(HMS(2.)), testTolerance);
+    checkComplexAbs(s9, {HMS(0.), HMS(1.)/std::sqrt(HMS(2.))}, testTolerance);
+    checkComplexAbs(r9, {denormMin*std::sqrt(HMS(2.)), HMS(0.)}, denormMin);
+    // Large difference. The underflow of m1 when normalizing must not break the computation.
+    const auto [c10, s10, r10] = hmeigens::detail::getGivens(
+        {HMS(0.), denormMin},
+        {HMS(6.7), HMS(0.)}
+    );
+    checkRealAbs(c10, HMS(0.), testTolerance);
+    checkComplexAbs(s10, {HMS(0.), HMS(-1.)}, testTolerance);
+    checkComplexAbs(r10, {HMS(0.), HMS(6.7)}, testTolerance*HMS(6.7));
+    // Large values.
+    const auto [c11, s11, r11] = hmeigens::detail::getGivens(
+        max/HMS(2.),
+        max/HMS(2.)
+    );
+    checkRealAbs(c11, HMS(1.)/std::sqrt(HMS(2.)), testTolerance);
+    checkComplexAbs(s11, HMS(-1.)/std::sqrt(HMS(2.)), testTolerance);
+    checkComplexAbs(r11, max/std::sqrt(HMS(2.)), testTolerance*max);
+}
+
+TEST_CASE("Givens rotations test: the rotation satisfies the expected geometrical properties.", "[qrgivens][detail][getGivens]") {
+    // GIVEN two complex numbers m1, m2
+    // WHEN  hmeigens::detail::getGivens computes c, s, r
+    // THEN  the matrix built from them is unitary and its left application to (m1; m2) produces (r; 0)
+    //
+    // Deliberately generic values.
+    const hmeigens::Complex m1{HMS(6.7), HMS(-1.)};
+    const hmeigens::Complex m2{HMS(-1.234), HMS(-2.3)};
+    const auto [c, s, r] = hmeigens::detail::getGivens(m1, m2);
+    const hmeigens::SquareMatrix givens{
+        {c, s,
+         -std::conj(s), c}
+    };
+    // Unitary: the adjoint is the inverse.
+    const auto identity = givens*givens.adjoint();
+    checkMatrixAbs(
+        identity,
+        hmeigens::SquareMatrix::identity(2),
+        testTolerance
+    );
+    // Rotation: G_adj*(m1; m2) =
+    // = (c*m1-s*m2; conj(s)*m1+c*m2)
+    // must be equal to (r; 0).
+    const auto tol = testTolerance*std::max(std::abs(r.real()), std::abs(r.imag()));
+    checkComplexAbs(
+        c*m1-s*m2,
+        r,
+        tol
+    );
+    checkComplexAbs(
+        std::conj(s)*m1+c*m2,
+        {HMS(0.), HMS(0.)},
+        tol
     );
 }
 

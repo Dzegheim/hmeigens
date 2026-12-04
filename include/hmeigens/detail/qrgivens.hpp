@@ -2,7 +2,9 @@
 // Declarations (hmeigens::detail):
 //     - shiftWilkinson(const SquareMatrix&, const std::size_t);
 //     - shiftExceptional(const SquareMatrix&, const std::size_t, const std::uint64_t, const std::uint64_t);
-//     - applyShiftInPlace(SquareMatrix&, const Complex, const std::size_t).
+//     - applyShiftInPlace(SquareMatrix&, const Complex, const std::size_t);
+//     - Givens;
+//     - getGivens(const Complex, const Complex).
 #ifndef HMEIGENS_DETAIL_QRGIVENS_HPP
 #define HMEIGENS_DETAIL_QRGIVENS_HPP
 
@@ -11,6 +13,7 @@
 
 #include <cstddef>        // For std::size_t
 #include <cstdint>        // For std::uint64_t
+#include <tuple>
 
 /* ----------------------------- */
 /* --------- IMPORTANT --------- */
@@ -37,6 +40,15 @@ namespace hmeigens::detail {
     // Note: it must hold that last < matrix.size().
     // Note: matrix must be finite as per hmeigens::isFinite(), and both the real and imaginary parts of shift must be finite as per std::isfinite().
     void applyShiftInPlace(SquareMatrix& matrix, const Complex shift, const std::size_t last);
+
+    // Alias for a tuple that holds (c, s, r) in this order. The first two uniquely characterize the rotation, the third is the element to be written in the matrix.
+    using Givens = std::tuple<Scalar, Complex, Complex>;
+
+    // This function computes the values c, s, r and returns a tuple holding them in this order.
+    // Here m1 = M(i, i), m2 = M(i+1, i).
+    // Note: both the real and imaginary parts of m1 and m2 must be finite as per std::isfinite().
+    // Note: if rho = ||(m1; m2)|| overflows the computation breaks. This function assumes that the matrix from which the values m1 and m2 are taken was handled by hmeigens::scaleByLargestInPlace.
+    [[nodiscard]] Givens getGivens(const Complex m1, const Complex m2);
 
 }
 
