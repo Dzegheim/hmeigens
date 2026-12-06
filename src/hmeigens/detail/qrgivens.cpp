@@ -4,7 +4,9 @@
 //     - shiftWilkinson(const SquareMatrix&, const std::size_t);
 //     - shiftExceptional(const SquareMatrix&, const std::size_t, const std::uint64_t, const std::uint64_t);
 //     - applyShiftInPlace(SquareMatrix&, const Complex, const std::size_t);
-//     - getGivens(const Complex, const Complex).
+//     - getGivens(const Complex, const Complex);
+//     - applyLeftGivensInPlace(SquareMatrix&, const Givens&, const std::size_t);
+//     - applyRightGivensInPlace(SquareMatrix&, const Givens&, const std::size_t).
 #include "hmeigens/detail/qrgivens.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/scalar.hpp"
@@ -15,6 +17,7 @@
 #include <complex>        // For std::conj, std::sqrt
 #include <cmath>          // For std::hypot
 #include <array>
+#include <tuple>          // For std::get
 
 // The names of the values cited in the comments and the formulas that are referenced are those used in the documentation of hmeigens::makeUpperTriangularInPlace in eigenvalues_solver.hpp.
 
@@ -96,4 +99,36 @@ hmeigens::detail::Givens hmeigens::detail::getGivens(const hmeigens::Complex m1,
             ),                                    // s;
             phi*rho                               // r.
         };
+}
+
+void hmeigens::detail::applyLeftGivensInPlace(hmeigens::SquareMatrix& matrix, const hmeigens::detail::Givens& givens, const std::size_t index) {
+    using hmeigens::detail::product;
+    const auto& [c, s, r] = givens;
+    // Computing this value again would lose precision.
+    matrix(index, index) = r;
+    // Exact assignment by construction.
+    matrix(index+1, index) = hmeigens::Complex{HMEIGENS_MAKE_SCALAR(0.)};
+    // All elements to the left of column index in rows index and index+1 are assumed to be 0. already.
+    for (std::size_t col = index+1; col < matrix.size(); ++col) {
+        const auto m1 = matrix(index, col);
+        const auto m2 = matrix(index+1, col);
+        matrix(index, col) = c*m1-product(s, m2);
+        matrix(index+1, col) = product(std::conj(s), m1)+c*m2;
+    }
+    return;
+}
+
+void hmeigens::detail::applyRightGivensInPlace(hmeigens::SquareMatrix& matrix, const hmeigens::detail::Givens& givens, const std::size_t index) {
+    using hmeigens::detail::product;
+    // Unlike the left application, here the third element of the tuple is not needed.
+    const auto& c = std::get<0>(givens);
+    const auto& s = std::get<1>(givens);
+    // All elements under row index+1 in columns index and index+1 are assumed to be 0. already.
+    for (std::size_t row = 0; row <= index+1; ++row) {
+        const auto m1 = matrix(row, index);
+        const auto m2 = matrix(row, index+1);
+        matrix(row, index) = c*m1-product(std::conj(s), m2);
+        matrix(row, index+1) = product(s, m1)+c*m2;
+    }
+    return;
 }

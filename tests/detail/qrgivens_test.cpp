@@ -5,7 +5,9 @@
 //      - hmeigens::detail::shiftWilkinson;
 //      - hmeigens::detail::shiftExceptional;
 //      - hmeigens::detail::applyShiftInPlace;
-//      - hmeigens::detail::getGivens.
+//      - hmeigens::detail::getGivens;
+//      - hmeigens::detail::applyLeftGivensInPlace;
+//      - hmeigens::detail::applyRightGivensInPlace.
 #include "hmeigens/detail/qrgivens.hpp"
 #include "hmeigens/scalar.hpp"
 #include "hmeigens/constants.hpp"
@@ -18,6 +20,7 @@
 #include <cmath>        // For std::sqrt, std::abs
 #include <complex>      // For std::conj
 #include <algorithm>    // For std::max
+#include <tuple>        // For std::get
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -48,6 +51,184 @@ constexpr hmeigens::Scalar testTolerance = HMS(100.)*hmeigens::epsilon;
 
 constexpr hmeigens::Scalar max = std::numeric_limits<hmeigens::Scalar>::max();
 constexpr hmeigens::Scalar denormMin = std::numeric_limits<hmeigens::Scalar>::denorm_min();
+
+/* --------------------------------------------- */
+/* ------------------ Helpers ------------------ */
+/* --------------------------------------------- */
+//
+// This helper builds a full Givens matrix to test both the left and right application functions.
+// The matrix is built starting from the identity, and then changing the four required elements from the parameters.
+static hmeigens::SquareMatrix buildGivensForTesting(const hmeigens::detail::Givens& givens, const std::size_t size, const std::size_t index) {
+    hmeigens::SquareMatrix rotation = hmeigens::SquareMatrix::identity(size);
+    const auto& c = std::get<0>(givens);
+    const auto& s = std::get<1>(givens);
+    rotation(index, index) = c;
+    rotation(index, index+1) = s;
+    rotation(index+1, index) = -std::conj(s);
+    rotation(index+1, index+1) = c;
+    return rotation;
+}
+
+// Important: each applicator assumes some elements have been zeroed by previous applications. The helpers below manually set those elements to 0., so that the matrices can be compared effectively, or the comparisons would be meaningless.
+
+// This helper compares the explicit left application of a Givens matrix to the input matrix against the fast application performed by hmeigens::detail::applyLeftGivensInPlace.
+// It must hold that index+1 < matrix.size().
+static void checkLeftGivens(const hmeigens::SquareMatrix& matrix, const std::size_t index) {
+    auto zeroedMatrix = matrix;
+    // The left applicator assumes rows index and index+1 are 0. left of column index.
+    for (std::size_t i = 0; i < index; ++i) {
+        zeroedMatrix(index, i) = HMS(0.);
+        zeroedMatrix(index+1, i) = HMS(0.);
+    }
+    const auto givens = hmeigens::detail::getGivens(
+        zeroedMatrix(index, index),
+        zeroedMatrix(index+1, index)
+    );
+    const auto tolerance = testTolerance*zeroedMatrix.norm();
+    const auto rotation = buildGivensForTesting(givens, zeroedMatrix.size(), index);
+    const auto expected = rotation.adjoint()*zeroedMatrix;
+    auto toCheck = zeroedMatrix;
+    hmeigens::detail::applyLeftGivensInPlace(toCheck, givens, index);
+    // The left applicator only acts on rows index and index+1, from column index onwards. All other elements must be untouched.
+    // First index rows: untouched.
+    for (std::size_t i = 0; i < index; ++i) {
+        for (std::size_t j = 0; j < toCheck.size(); ++j) {
+            INFO("Before row index.");
+            CAPTURE(i, j);
+            checkComplexULPs(
+                toCheck(i, j),
+                zeroedMatrix(i, j),
+                0
+            );
+        }
+    }
+    // The two affected rows.
+    // First index columns: untouched.
+    for (std::size_t j = 0; j < index; ++j) {
+        INFO("At rows index and index+1, before column index.");
+        CAPTURE(j);
+        checkComplexULPs(
+            toCheck(index, j),
+            zeroedMatrix(index, j),
+            0
+        );
+        checkComplexULPs(
+            toCheck(index+1, j),
+            zeroedMatrix(index+1, j),
+            0
+        );
+    }
+    // The left applicator manually sets (index, index) and (index+1, index).
+    checkComplexULPs(
+        toCheck(index, index),
+        std::get<2>(givens),
+        0
+    );
+    checkComplexULPs(
+        toCheck(index+1, index),
+        HMS(0.),
+        0
+    );
+    // Last size()-index-1 columns: checked within absolute tolerance.
+    for (std::size_t j = index+1; j < toCheck.size(); ++j) {
+        INFO("At rows index and index+1, after column index.");
+        CAPTURE(j);
+        checkComplexAbs(
+            toCheck(index, j),
+            expected(index, j),
+            tolerance
+        );
+        checkComplexAbs(
+            toCheck(index+1, j),
+            expected(index+1, j),
+            tolerance
+        );
+    }
+    // Last size-index-2 rows: untouched.
+    for (std::size_t i = index+2; i < toCheck.size(); ++i) {
+        for (std::size_t j = 0; j < toCheck.size(); ++j) {
+            INFO("After row index+1.");
+            CAPTURE(i, j);
+            checkComplexULPs(
+                toCheck(i, j),
+                zeroedMatrix(i, j),
+                0
+            );
+        }
+    }
+    return;
+}
+
+// This helper compares the explicit right application of a Givens matrix to the input matrix against the fast application performed by hmeigens::detail::applyRightGivensInPlace.
+// It must hold that index+1 < matrix.size().
+static void checkRightGivens(const hmeigens::SquareMatrix& matrix, const std::size_t index) {
+    auto zeroedMatrix = matrix;
+    // The right applicator assumes columns index and index+1 are 0. below row index+1.
+    for (std::size_t i = index+2; i < matrix.size(); ++i) {
+        zeroedMatrix(i, index) = HMS(0.);
+        zeroedMatrix(i, index+1) = HMS(0.);
+    }
+    const auto givens = hmeigens::detail::getGivens(
+        zeroedMatrix(index, index),
+        zeroedMatrix(index+1, index)
+    );
+    const auto tolerance = testTolerance*zeroedMatrix.norm();
+    const auto rotation = buildGivensForTesting(givens, zeroedMatrix.size(), index);
+    const auto expected = zeroedMatrix*rotation;
+    auto toCheck = zeroedMatrix;
+    hmeigens::detail::applyRightGivensInPlace(toCheck, givens, index);
+    // The right applicator only acts on columns index and index+1 from row 0 to index+1.
+    for (std::size_t i = 0; i <= index+1; ++i) {
+        // Before column index: untouched.
+        for (std::size_t j = 0; j < index; ++j) {
+            INFO("Before column index.");
+            CAPTURE(i, j);
+            checkComplexULPs(
+                toCheck(i, j),
+                zeroedMatrix(i, j),
+                0
+            );
+        }
+        // Columns index and index+1.
+        { // Temporary scope so Catch2's happy (INFO and CAPTURE are active until end of scope).
+            INFO("At columns index, index+1.");
+            CAPTURE(i);
+            checkComplexAbs(
+                toCheck(i, index),
+                expected(i, index),
+                tolerance
+            );
+            checkComplexAbs(
+                toCheck(i, index+1),
+                expected(i, index+1),
+                tolerance
+            );
+        }
+        // After column index+1: untouched.
+        for (std::size_t j = index+2; j < toCheck.size(); ++j) {
+            INFO("After column index+1.");
+            CAPTURE(i, j);
+            checkComplexULPs(
+                toCheck(i, j),
+                zeroedMatrix(i, j),
+                0
+            );
+        }
+    }
+    // Rest of the matrix: untouched.
+    for (std::size_t i = index+2; i < toCheck.size(); ++i) {
+        for (std::size_t j = 0; j < toCheck.size(); ++j) {
+            INFO("After row index+1.");
+            CAPTURE(i, j);
+            checkComplexULPs(
+                toCheck(i, j),
+                zeroedMatrix(i, j),
+                0
+            );
+        }
+    }
+    return;
+}
 
 /* -------------------------------------------------- */
 /* ------------------- Test cases ------------------- */
@@ -398,10 +579,10 @@ TEST_CASE("Shift test: the shift is applied in the correct location and gives th
     );
     // Last = 0.
     const hmeigens::SquareMatrix testMatrixExpected1{
-        {{HMS(-19.), HMS(-11.)},   {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
-         {HMS(5.), HMS(-5.)},   {HMS(6.), HMS(-6.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
-         {HMS(9.), HMS(-9.)},   {HMS(10.), HMS(-10.)}, {HMS(11.), HMS(-11.)}, {HMS(12.), HMS(-12.)},
-         {HMS(13.), HMS(-13.)}, {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
+        {{HMS(-19.), HMS(-11.)}, {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
+         {HMS(5.), HMS(-5.)},    {HMS(6.), HMS(-6.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
+         {HMS(9.), HMS(-9.)},    {HMS(10.), HMS(-10.)}, {HMS(11.), HMS(-11.)}, {HMS(12.), HMS(-12.)},
+         {HMS(13.), HMS(-13.)},  {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
     };
     hmeigens::detail::applyShiftInPlace(testMatrix, shift, 0);
     checkMatrixULPs(
@@ -417,10 +598,10 @@ TEST_CASE("Shift test: the shift is applied in the correct location and gives th
     );
     // Last = 1.
     const hmeigens::SquareMatrix testMatrixExpected2{
-        {{HMS(-19.), HMS(-11.)},   {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
-         {HMS(5.), HMS(-5.)},   {HMS(-14.), HMS(-16.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
-         {HMS(9.), HMS(-9.)},   {HMS(10.), HMS(-10.)}, {HMS(11.), HMS(-11.)}, {HMS(12.), HMS(-12.)},
-         {HMS(13.), HMS(-13.)}, {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
+        {{HMS(-19.), HMS(-11.)}, {HMS(2.), HMS(-2.)},    {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
+         {HMS(5.), HMS(-5.)},    {HMS(-14.), HMS(-16.)}, {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
+         {HMS(9.), HMS(-9.)},    {HMS(10.), HMS(-10.)},  {HMS(11.), HMS(-11.)}, {HMS(12.), HMS(-12.)},
+         {HMS(13.), HMS(-13.)},  {HMS(14.), HMS(-14.)},  {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
     };
     hmeigens::detail::applyShiftInPlace(testMatrix, shift, 1);
     checkMatrixULPs(
@@ -436,10 +617,10 @@ TEST_CASE("Shift test: the shift is applied in the correct location and gives th
     );
     // Last = 2.
     const hmeigens::SquareMatrix testMatrixExpected3{
-        {{HMS(-19.), HMS(-11.)},   {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
-         {HMS(5.), HMS(-5.)},   {HMS(-14.), HMS(-16.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
-         {HMS(9.), HMS(-9.)},   {HMS(10.), HMS(-10.)}, {HMS(-9.), HMS(-21.)}, {HMS(12.), HMS(-12.)},
-         {HMS(13.), HMS(-13.)}, {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
+        {{HMS(-19.), HMS(-11.)}, {HMS(2.), HMS(-2.)},    {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
+         {HMS(5.), HMS(-5.)},    {HMS(-14.), HMS(-16.)}, {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
+         {HMS(9.), HMS(-9.)},    {HMS(10.), HMS(-10.)},  {HMS(-9.), HMS(-21.)}, {HMS(12.), HMS(-12.)},
+         {HMS(13.), HMS(-13.)},  {HMS(14.), HMS(-14.)},  {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-16.)}}
     };
     hmeigens::detail::applyShiftInPlace(testMatrix, shift, 2);
     checkMatrixULPs(
@@ -455,10 +636,10 @@ TEST_CASE("Shift test: the shift is applied in the correct location and gives th
     );
     // Last = 3.
     const hmeigens::SquareMatrix testMatrixExpected4{
-        {{HMS(-19.), HMS(-11.)},   {HMS(2.), HMS(-2.)},   {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
-         {HMS(5.), HMS(-5.)},   {HMS(-14.), HMS(-16.)},   {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
-         {HMS(9.), HMS(-9.)},   {HMS(10.), HMS(-10.)}, {HMS(-9.), HMS(-21.)}, {HMS(12.), HMS(-12.)},
-         {HMS(13.), HMS(-13.)}, {HMS(14.), HMS(-14.)}, {HMS(15.), HMS(-15.)}, {HMS(-4.), HMS(-26.)}}
+        {{HMS(-19.), HMS(-11.)}, {HMS(2.), HMS(-2.)},    {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)},
+         {HMS(5.), HMS(-5.)},    {HMS(-14.), HMS(-16.)}, {HMS(7.), HMS(-7.)},   {HMS(8.), HMS(-8.)},
+         {HMS(9.), HMS(-9.)},    {HMS(10.), HMS(-10.)},  {HMS(-9.), HMS(-21.)}, {HMS(12.), HMS(-12.)},
+         {HMS(13.), HMS(-13.)},  {HMS(14.), HMS(-14.)},  {HMS(15.), HMS(-15.)}, {HMS(-4.), HMS(-26.)}}
     };
     hmeigens::detail::applyShiftInPlace(testMatrix, shift, 3);
     checkMatrixULPs(
@@ -606,6 +787,128 @@ TEST_CASE("Givens rotations test: the rotation satisfies the expected geometrica
         {HMS(0.), HMS(0.)},
         tol
     );
+}
+
+/* -------------------------------------------------- */
+/* ---- hmeigens::detail::applyLeftGivensInPlace ---- */
+/* -------------------------------------------------- */
+//
+TEST_CASE("Left Givens application test: the application is correct.", "[qrgivens][detail][applyLeftGivensInPlace]") {
+    // GIVEN a matrix
+    // WHEN  the result produced by hmeigens::detail::applyLeftGivensInPlace is compared with the manual left application of the rotation in the relevant spots
+    // THEN  they match at all relevant indices
+    //
+    // Note that while hmeigens::detail::applyLeftGivensInPlace requires a matrix with some elements already zeroed, the helper can take a generic one and make the required entries 0. to allow for proper testing.
+    //
+    // Smallest matrix that can be rotated.
+    const hmeigens::SquareMatrix testMatrix{
+        {{HMS(1.), HMS(-1.)},  {HMS(2.), HMS(-.02)},
+         {HMS(-3.), HMS(-.3)}, {HMS(4.), HMS(40.)}}
+    };
+    checkLeftGivens(testMatrix, 0);
+    // A larger matrix.
+    const hmeigens::SquareMatrix testMatrixLarge{
+        {{HMS(1.), HMS(-1.)}, {HMS(2.), HMS(-.02)}, {HMS(3.), HMS(-.3)}, {HMS(-4.), HMS(.4)}, {HMS(-5.), HMS(5.)}, {HMS(-6.), HMS(.06)},
+         {HMS(4.), HMS(-.4)}, {HMS(5.), HMS(-5.)}, {HMS(16.), HMS(-1.06)}, {HMS(14.), HMS(-1.4)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-1.06)},
+         {HMS(7.), HMS(-.07)}, {HMS(8.), HMS(-.8)}, {HMS(9.), HMS(-9.)}, {HMS(-.07), HMS(7.)}, {HMS(-.8), HMS(8.)}, {HMS(-9.), HMS(9.)},
+         {HMS(9.), HMS(-.8)}, {HMS(7.), HMS(-6.)}, {HMS(25.), HMS(-4.06)}, {HMS(13.), HMS(-2.2)}, {HMS(11.), HMS(-11.)}, {HMS(10.), HMS(-0.06)},
+         {HMS(44.), HMS(-.44)}, {HMS(45.), HMS(-45.)}, {HMS(46.), HMS(-1.46)}, {HMS(14.4), HMS(-1.44)}, {HMS(15.4), HMS(-15.4)}, {HMS(16.4), HMS(-1.064)},
+         {HMS(24.), HMS(-3.4)}, {HMS(15.), HMS(-45.)}, {HMS(66.), HMS(-7.06)}, {HMS(14.8), HMS(-1.49)}, {HMS(15.1), HMS(-15.2)}, {HMS(16.3), HMS(-1.006)}}
+    };
+    checkLeftGivens(testMatrixLarge, 0);
+    checkLeftGivens(testMatrixLarge, 1);
+    checkLeftGivens(testMatrixLarge, 2);
+    checkLeftGivens(testMatrixLarge, 3);
+    checkLeftGivens(testMatrixLarge, 4);
+    // Manual checks on corner cases.
+    // These matrices produce an identity as rotation, so the result must be the input at 0 ULPs.
+    // Index = 0.
+    const hmeigens::SquareMatrix testMatrixCorner1{
+        {HMS(0.), HMS(2.), HMS(3.),
+         HMS(0.), HMS(5.), HMS(6.),
+         HMS(0.), HMS(0.), HMS(9.)}
+    };
+    const auto givens1 = hmeigens::detail::getGivens(
+        testMatrixCorner1(0, 0),
+        testMatrixCorner1(1, 0)
+    );
+    auto copyMatrix1 = testMatrixCorner1;
+    hmeigens::detail::applyLeftGivensInPlace(copyMatrix1, givens1, 0);
+    checkMatrixULPs(copyMatrix1, testMatrixCorner1, 0);
+    // Index = 1.
+    const hmeigens::SquareMatrix testMatrixCorner2{
+        {HMS(1.), HMS(2.), HMS(3.),
+         HMS(0.), HMS(0.), HMS(6.),
+         HMS(0.), HMS(0.), HMS(9.)}
+    };
+    const auto givens2 = hmeigens::detail::getGivens(
+        testMatrixCorner2(1, 1),
+        testMatrixCorner2(2, 1)
+    );
+    auto copyMatrix2 = testMatrixCorner2;
+    hmeigens::detail::applyLeftGivensInPlace(copyMatrix2, givens2, 1);
+    checkMatrixULPs(copyMatrix2, testMatrixCorner2, 0);
+}
+
+/* -------------------------------------------------- */
+/* --- hmeigens::detail::applyRightGivensInPlace ---- */
+/* -------------------------------------------------- */
+//
+TEST_CASE("Right Givens application test: the application is correct.", "[qrgivens][detail][applyRightGivensInPlace]") {
+    // GIVEN a matrix
+    // WHEN  the result produced by hmeigens::detail::applyRightGivensInPlace is compared with the manual right application of the rotation in the relevant spots
+    // THEN  they match at all relevant indices
+    //
+    // Note that while hmeigens::detail::applyRightGivensInPlace requires a matrix with some elements already zeroed, the helper can take a generic one and make the required entries 0. to allow for proper testing.
+    //
+    // Smallest matrix that can be rotated.
+    const hmeigens::SquareMatrix testMatrix{
+        {{HMS(1.), HMS(-1.)},  {HMS(2.), HMS(-.02)},
+         {HMS(-3.), HMS(-.3)}, {HMS(4.), HMS(40.)}}
+    };
+    checkRightGivens(testMatrix, 0);
+    // A larger matrix.
+    const hmeigens::SquareMatrix testMatrixLarge{
+        {{HMS(1.), HMS(-1.)}, {HMS(2.), HMS(-.02)}, {HMS(3.), HMS(-.3)}, {HMS(-4.), HMS(.4)}, {HMS(-5.), HMS(5.)}, {HMS(-6.), HMS(.06)},
+         {HMS(4.), HMS(-.4)}, {HMS(5.), HMS(-5.)}, {HMS(16.), HMS(-1.06)}, {HMS(14.), HMS(-1.4)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-1.06)},
+         {HMS(7.), HMS(-.07)}, {HMS(8.), HMS(-.8)}, {HMS(9.), HMS(-9.)}, {HMS(-.07), HMS(7.)}, {HMS(-.8), HMS(8.)}, {HMS(-9.), HMS(9.)},
+         {HMS(9.), HMS(-.8)}, {HMS(7.), HMS(-6.)}, {HMS(25.), HMS(-4.06)}, {HMS(13.), HMS(-2.2)}, {HMS(11.), HMS(-11.)}, {HMS(10.), HMS(-0.06)},
+         {HMS(44.), HMS(-.44)}, {HMS(45.), HMS(-45.)}, {HMS(46.), HMS(-1.46)}, {HMS(14.4), HMS(-1.44)}, {HMS(15.4), HMS(-15.4)}, {HMS(16.4), HMS(-1.064)},
+         {HMS(24.), HMS(-3.4)}, {HMS(15.), HMS(-45.)}, {HMS(66.), HMS(-7.06)}, {HMS(14.8), HMS(-1.49)}, {HMS(15.1), HMS(-15.2)}, {HMS(16.3), HMS(-1.006)}}
+    };
+    checkRightGivens(testMatrixLarge, 0);
+    checkRightGivens(testMatrixLarge, 1);
+    checkRightGivens(testMatrixLarge, 2);
+    checkRightGivens(testMatrixLarge, 3);
+    checkRightGivens(testMatrixLarge, 4);
+    // Manual checks on corner cases.
+    // These matrices produce an identity as rotation, so the result must be the input at 0 ULPs.
+    // Index = 0.
+    const hmeigens::SquareMatrix testMatrixCorner1{
+        {HMS(0.), HMS(2.), HMS(3.),
+         HMS(0.), HMS(5.), HMS(6.),
+         HMS(0.), HMS(0.), HMS(9.)}
+    };
+    const auto givens1 = hmeigens::detail::getGivens(
+        testMatrixCorner1(0, 0),
+        testMatrixCorner1(1, 0)
+    );
+    auto copyMatrix1 = testMatrixCorner1;
+    hmeigens::detail::applyRightGivensInPlace(copyMatrix1, givens1, 0);
+    checkMatrixULPs(copyMatrix1, testMatrixCorner1, 0);
+    // Index = 1.
+    const hmeigens::SquareMatrix testMatrixCorner2{
+        {HMS(1.), HMS(2.), HMS(3.),
+         HMS(0.), HMS(0.), HMS(6.),
+         HMS(0.), HMS(0.), HMS(9.)}
+    };
+    const auto givens2 = hmeigens::detail::getGivens(
+        testMatrixCorner2(1, 1),
+        testMatrixCorner2(2, 1)
+    );
+    auto copyMatrix2 = testMatrixCorner2;
+    hmeigens::detail::applyRightGivensInPlace(copyMatrix2, givens2, 1);
+    checkMatrixULPs(copyMatrix2, testMatrixCorner2, 0);
 }
 
 #undef HMS

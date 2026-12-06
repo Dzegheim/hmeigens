@@ -4,7 +4,9 @@
 //     - shiftExceptional(const SquareMatrix&, const std::size_t, const std::uint64_t, const std::uint64_t);
 //     - applyShiftInPlace(SquareMatrix&, const Complex, const std::size_t);
 //     - Givens;
-//     - getGivens(const Complex, const Complex).
+//     - getGivens(const Complex, const Complex);
+//     - applyLeftGivensInPlace(SquareMatrix&, const Givens&, const std::size_t);
+//     - applyRightGivensInPlace(SquareMatrix&, const Givens&, const std::size_t).
 #ifndef HMEIGENS_DETAIL_QRGIVENS_HPP
 #define HMEIGENS_DETAIL_QRGIVENS_HPP
 
@@ -50,6 +52,20 @@ namespace hmeigens::detail {
     // Note: if rho = ||(m1; m2)|| overflows the computation breaks. This function assumes that the matrix from which the values m1 and m2 are taken was handled by hmeigens::scaleByLargestInPlace.
     [[nodiscard]] Givens getGivens(const Complex m1, const Complex m2);
 
+    // This function applies a Givens rotation matrix constructed from givens to matrix in place from the left, i.e. it computes the relevant portion of G^{dagger}*M and changes all elements in rows index and index+1 from column index to matrix.size()-1 (inclusive).
+    // Here index must be the same i used to compute the values c, s, r from hmeigens::detail::getGivens.
+    // Note: matrix(index, index) and matrix(index+1, index) are manually written as r and 0. respectively, and not computed.
+    // Note: all elements left of column index in the affected rows are assumed to be 0. already.
+    // Note: it must hold that index+1 < matrix.size().
+    // Note: matrix must be finite as per hmeigens::isFinite().
+    void applyLeftGivensInPlace(SquareMatrix& matrix, const Givens& givens, const std::size_t index);
+
+    // This function applies a Givens rotation matrix constructed from givens to matrix in place from the right, i.e. it computes the relevant portion of M*G and changes all elements in columns index and index+1 from row 0 to index+1 (inclusive).
+    // Here index must be the same i used to compute the values c, s, r from hmeigens::detail::getGivens.
+    // Note: all elements under row index+1 in the affected columns are assumed to be 0. already.
+    // Note: it must hold that index+1 < matrix.size().
+    // Note: matrix must be finite as per hmeigens::isFinite().
+    void applyRightGivensInPlace(SquareMatrix& matrix, const Givens& givens, const std::size_t index);
 }
 
 #endif
