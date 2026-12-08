@@ -20,6 +20,7 @@
 //     - adjointInPlace();
 //     - adjoint() const;
 //     - trace() const;
+//     - diagonal() const;
 //     - getIndex(std::size_t, std::size_t) const;
 //     - <CanBeSize, CanBeSize> checkIndex(Row, Col) const.
 // Declarations (hmeigens):
@@ -315,6 +316,11 @@ namespace hmeigens {
         /// @return The trace of the matrix.
         /// @pre All elements of the matrix must be finite.
         [[nodiscard]] Complex trace() const;
+
+        /// @brief Diagonal of the matrix.
+        /// @return An `hmeigens::SquareMatrix::Container` holding the diagonal elements of the matrix, from top left to bottom right.
+        /// @throws std::bad_alloc if the memory could not be allocated on the machine.
+        [[nodiscard]] Container diagonal() const;
 
         private:
         // Member function for computing the index of an element given the row and col (column).

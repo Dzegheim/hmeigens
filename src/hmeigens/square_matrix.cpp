@@ -6,7 +6,8 @@
 //     - norm(const std::size_t) const;
 //     - adjointInPlace();
 //     - adjoint() const;
-//     - trace() const.
+//     - trace() const;
+//     - diagonal() const.
 // Definitions (hmeigens):
 //     - operator*(const SquareMatrix&, const SquareMatrix&).
 #include "hmeigens/square_matrix.hpp"
@@ -63,6 +64,14 @@ hmeigens::Complex hmeigens::SquareMatrix::trace() const {
         tr += (*this)(i, i);
     }
     return tr;
+}
+
+hmeigens::SquareMatrix::Container hmeigens::SquareMatrix::diagonal() const {
+    hmeigens::SquareMatrix::Container diag(size());
+    for (std::size_t i = 0; i < size(); ++i) {
+        diag[i] = (*this)(i, i);
+    }
+    return diag;
 }
 
 // The base algorithm would be, given P=L*R:

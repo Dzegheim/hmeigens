@@ -10,6 +10,7 @@
 //      - hmeigens::SquareMatrix::adjointInPlace;
 //      - hmeigens::SquareMatrix::adjoint;
 //      - hmeigens::SquareMatrix::trace;
+//      - hmeigens::SquareMatrix::diagonal;
 //      - hmeigens::operator*.
 #include "hmeigens/tolerances.hpp"
 #include "hmeigens/square_matrix.hpp"
@@ -1138,6 +1139,45 @@ TEST_CASE("Square matrix test: the trace is correct.", "[square_matrix][SquareMa
         hmeigens::Complex{HMS(12.), HMS(2.125)},
         0
     );
+}
+
+/* --------------------------------------------------------------- */
+/* -------------- hmeigens::SquareMatrix::diagonal --------------- */
+/* --------------------------------------------------------------- */
+//
+TEST_CASE("Square matrix test: the diagonal is correct.", "[square_matrix][SquareMatrix][diagonal]") {
+    // GIVEN a matrix
+    // WHEN  its diagonal is returned
+    // THEN  it contains the expected elements and has the correct size
+    //
+    // The tolerance is 0 ULPs as the function only copies values.
+    //
+    const hmeigens::SquareMatrix testMatrix{{{HMS(6.7), HMS(4.2)}}};
+    const auto testDiag = testMatrix.diagonal();
+    REQUIRE(testDiag.size() == 1);
+    checkComplexULPs(testDiag[0], {HMS(6.7), HMS(4.2)}, 0);
+    const hmeigens::SquareMatrix testMatrix2{
+        {{HMS(1.), HMS(1.)},   {HMS(2.), HMS(2.)},   {HMS(3.), HMS(3.)},   {HMS(4.), HMS(4.)},
+         {HMS(5.), HMS(5.)},   {HMS(6.), HMS(6.)},   {HMS(7.), HMS(7.)},   {HMS(8.), HMS(8.)},
+         {HMS(9.), HMS(9.)},   {HMS(10.), HMS(10.)}, {HMS(11.), HMS(11.)}, {HMS(12.), HMS(12.)},
+         {HMS(13.), HMS(13.)}, {HMS(14.), HMS(14.)}, {HMS(15.), HMS(15.)}, {HMS(16.), HMS(16.)}}
+    };
+    const hmeigens::SquareMatrix::Container expDiag2{
+        {HMS(1.), HMS(1.)},
+        {HMS(6.), HMS(6.)},
+        {HMS(11.), HMS(11.)},
+        {HMS(16.), HMS(16.)}
+    };
+    const auto testDiag2 = testMatrix2.diagonal();
+    REQUIRE(testDiag2.size() == 4);
+    for (std::size_t i = 0; i < testMatrix2.size(); ++i) {
+        CAPTURE(i);
+        checkComplexULPs(
+            testDiag2[i],
+            expDiag2[i],
+            0
+        );
+    }
 }
 
 /* --------------------------------------------------------------- */
