@@ -14,11 +14,11 @@
 #include "hmeigens/detail/householder.hpp"
 #include "hmeigens/detail/qrgivens.hpp"
 
-#include <algorithm>      // For std::ranges::all_of, std::max
+#include <algorithm>      // For std::ranges::all_of
 #include <span>
 #include <cstddef>        // For std::size_t
 #include <cstdint>        // For std::uint64_t
-#include <cmath>          // For std::abs, std::ilogb, std::hypot
+#include <cmath>          // For std::ilogb, std::hypot
 #include <stdexcept>      // For std::invalid_argument, std::runtime_error
 #include <format>
 
@@ -33,20 +33,7 @@ hmeigens::SquareMatrix& hmeigens::scaleInPlace(hmeigens::SquareMatrix& matrix, c
 }
 
 int hmeigens::scaleByLargestInPlace(hmeigens::SquareMatrix& matrix) {
-    hmeigens::Scalar largest{};
-    // The check is component by component as hmeigens::isFinite only guarantees the components are finite, but their modulus could still overflow.
-    // Unfortunately cannot use the same trick as hmeigens::detail::normalizeVectorInPlace to get the maximum as there is no view over the matrix.
-    // If one is added at a later time, it could be done.
-    for (std::size_t row = 0; row < matrix.size(); ++row) {
-        for (std::size_t col = 0; col < matrix.size(); ++col) {
-            const auto z = matrix(row, col);
-            largest = std::max({
-                largest,
-                std::abs(z.real()),
-                std::abs(z.imag())
-            });
-        }
-    }
+    const auto largest = matrix.largestComponent();
     if (largest == hmeigens::Scalar{}) {
         // Here checking for exactly 0. is warranted, as std::ilogb is problematic for this value only, and if largest is 0. then matrix is the null matrix.
         return 0;
