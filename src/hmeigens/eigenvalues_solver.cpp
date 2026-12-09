@@ -4,17 +4,22 @@
 //     - scaleInPlace(SquareMatrix&, const int);
 //     - scaleByLargestInPlace(SquareMatrix&);
 //     - makeUpperHessenbergInPlace(SquareMatrix&);
-//     - makeUpperHessenberg(SquareMatrix).
+//     - makeUpperHessenberg(SquareMatrix);
+//     - makeUpperTriangularInPlace(SquareMatrix&, const Scalar, const std::uint64_t, const std::uint64_t).
 #include "hmeigens/eigenvalues_solver.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/scalar.hpp"
 #include "hmeigens/detail/algebra_helpers.hpp"
 #include "hmeigens/detail/householder.hpp"
+#include "hmeigens/detail/qrgivens.hpp"
 
 #include <algorithm>      // For std::ranges::all_of, std::max
 #include <span>
 #include <cstddef>        // For std::size_t
-#include <cmath>          // For std::abs, std::ilogb
+#include <cstdint>        // For std::uint64_t
+#include <cmath>          // For std::abs, std::ilogb, std::hypot
+#include <stdexcept>      // For std::invalid_argument, std::runtime_error
+#include <format>
 
 hmeigens::SquareMatrix& hmeigens::scaleInPlace(hmeigens::SquareMatrix& matrix, const int exponent) {
     for (std::size_t row = 0; row < matrix.size(); ++row) {
@@ -97,5 +102,65 @@ hmeigens::SquareMatrix& hmeigens::makeUpperHessenbergInPlace(hmeigens::SquareMat
 hmeigens::SquareMatrix hmeigens::makeUpperHessenberg(hmeigens::SquareMatrix matrix) {
     // These lines are split to allow for the parameter to be returned by name, so the compiler can move it rather than copying it again.
     hmeigens::makeUpperHessenbergInPlace(matrix);
+    return matrix;
+}
+
+// Defaults: stallLimit = 10, attemptsLimit = 5.
+hmeigens::SquareMatrix& hmeigens::makeUpperTriangularInPlace(hmeigens::SquareMatrix& matrix, const hmeigens::Scalar tolerance, const std::uint64_t stallLimit, const std::uint64_t attemptsLimit) {
+    if (stallLimit == 0) {
+        throw std::invalid_argument{"The variable stallLimit cannot be 0."};
+    }
+    hmeigens::detail::Givens givensIMinusOne;
+    hmeigens::detail::Givens givensI;
+    // Here last is the index of the last row/column on which operations are being performed. It decreases as more and more of the matrix is triangularized.
+    for (std::size_t last = matrix.size()-1; last > 0; --last) {
+        bool done = false;
+        hmeigens::Complex shift = hmeigens::detail::shiftWilkinson(matrix, last);
+        std::uint64_t attempt = 0;
+        // The case stall == 0 is the exceptional step, so it's not needed the first time.
+        std::uint64_t stall = 1;
+        // Both loops below have this structure to avoid wasting work computing shifts when not needed and to reduce the number of branches.
+        // This loop breaks either when a deflation happens or when attempt reaches attemptsLimit.
+        while (true) {
+            // This loop breaks either when a deflation happens or when stall reaches stallLimit.
+            while (true) {
+                // Note: the order of application of the Givens rotations is important, as the computations are performed assuming zeroes in positions in which they are set by previous applications or deflations.
+                hmeigens::detail::applyShiftInPlace(matrix, shift, last);
+                givensIMinusOne = hmeigens::detail::getGivens(matrix(0, 0), matrix(1, 0));
+                hmeigens::detail::applyLeftGivensInPlace(matrix, givensIMinusOne, 0);
+                for (std::size_t i = 1; i < last; ++i) {
+                    givensI = hmeigens::detail::getGivens(matrix(i, i), matrix(i+1, i));
+                    hmeigens::detail::applyLeftGivensInPlace(matrix, givensI, i);
+                    hmeigens::detail::applyRightGivensInPlace(matrix, givensIMinusOne, i-1);
+                    givensIMinusOne = givensI;
+                }
+                hmeigens::detail::applyRightGivensInPlace(matrix, givensIMinusOne, last-1);
+                hmeigens::detail::applyShiftInPlace(matrix, -shift, last);
+                const auto subdiagonal = matrix(last, last-1);
+                done = std::hypot(subdiagonal.real(), subdiagonal.imag()) <= tolerance;
+                if (done or stall == stallLimit) {
+                    break;
+                }
+                ++stall;
+                shift = hmeigens::detail::shiftWilkinson(matrix, last);
+            }
+            if (done or attempt == attemptsLimit) {
+                break;
+            }
+            ++attempt;
+            stall = 0;
+            shift = hmeigens::detail::shiftExceptional(matrix, last, attempt, attemptsLimit);
+        }
+        if (not done) {
+            throw std::runtime_error{
+                std::format(
+                    "Could not transform the matrix into upper triangular form.\n---> Number of eigenvalues found: {0}.\n---> Number of exceptional shifts executed: {1}.\n---> The matrix was left in the partially solved state. Similarity was preserved.",
+                    matrix.size()-last-1,
+                    attemptsLimit
+                )
+            };
+        }
+        matrix(last, last-1) = hmeigens::Complex{};
+    }
     return matrix;
 }

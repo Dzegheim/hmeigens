@@ -6,7 +6,8 @@
 //      - hmeigens::makeUpperHessenbergInPlace;
 //      - hmeigens::makeUpperHessenberg;
 //      - hmeigens::scaleInPlace;
-//      - hmeigens::scaleByLargestInPlace.
+//      - hmeigens::scaleByLargestInPlace;
+//      - hmeigens::makeUpperTriangularInPlace.
 #include "hmeigens/eigenvalues_solver.hpp"
 #include "hmeigens/predicates.hpp"
 #include "hmeigens/tolerances.hpp"
@@ -19,14 +20,18 @@
 #include <vector>
 #include <limits>        // For std::numeric_limits
 #include <cmath>         // For std::nextafter
+#include <stdexcept>     // For std::invalid_argument, std::runtime_error
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 // Readability of tests.
 using hmeigens::test::checkComplexULPs;
 using hmeigens::test::checkComplexAbs;
 using hmeigens::test::checkRealAbs;
 using hmeigens::test::checkMatrixULPs;
+using hmeigens::test::checkMatrixAbs;
 #define HMS HMEIGENS_MAKE_SCALAR
 
 /* --------------------------------------------- */
@@ -52,7 +57,7 @@ static const hmeigens::Scalar belowOne = std::nextafter(HMS(1.), HMS(0.));
 /* --------------------------------------------- */
 //
 // This helper produces an std::vector holding every matrix power of its input from 0 (identity matrix) to size.
-// The original matrix is copied in position 1 as it would be copied in the test case anyway.
+// The original matrix is copied in position 1 to make the loop in the checkTracesIdentity helper easier to read.
 static std::vector<hmeigens::SquareMatrix> matrixPowers(const hmeigens::SquareMatrix& matrix) {
     std::vector<hmeigens::SquareMatrix> powers;
     powers.reserve(matrix.size()+1);
@@ -64,6 +69,25 @@ static std::vector<hmeigens::SquareMatrix> matrixPowers(const hmeigens::SquareMa
         powers.push_back(matrixPower);
     }
     return powers;
+}
+
+// This helper verifies Newton's identities for the traces of the powers of the matrix. See the IMPORTANT notice at the tests of hmeigens::makeUpperHessenbergInPlace for more details.
+static void checkTracesIdentity(const hmeigens::SquareMatrix& toCheck, const hmeigens::SquareMatrix& reference) {
+    const auto powersReference = matrixPowers(reference);
+    const auto powersToCheck = matrixPowers(toCheck);
+    for (std::size_t m = 1; m < powersReference.size(); ++m) {
+        CAPTURE(m);
+        checkComplexAbs(
+            powersToCheck[m].trace(),
+            powersReference[m].trace(),
+            hmeigens::eigenPreservationTolerance(
+                powersToCheck[1],
+                m,
+                powersReference[m-1].norm()
+            )
+        );
+    }
+    return;
 }
 
 /* --------------------------------------------- */
@@ -119,7 +143,7 @@ TEST_CASE("Eigenvalues solver test: in-place upper Hessenberg transformation is 
          {HMS(3.), HMS(-1.)},  {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
          {HMS(-4.), HMS(-2.)}, {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
     };
-    CHECK(hmeigens::isUpperHessenberg(hmeigens::makeUpperHessenbergInPlace(testMatrix), 0));
+    CHECK(hmeigens::isUpperHessenberg(hmeigens::makeUpperHessenbergInPlace(testMatrix), HMS(0.)));
     hmeigens::SquareMatrix testMatrixLarge{
         {{HMS(1.), HMS(-1.)}, {HMS(2.), HMS(-.02)}, {HMS(3.), HMS(-.3)}, {HMS(-4.), HMS(.4)}, {HMS(-5.), HMS(5.)}, {HMS(-6.), HMS(.06)},
          {HMS(4.), HMS(-.4)}, {HMS(5.), HMS(-5.)}, {HMS(16.), HMS(-1.06)}, {HMS(14.), HMS(-1.4)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-1.06)},
@@ -138,7 +162,7 @@ TEST_CASE("Eigenvalues solver test: in-place upper Hessenberg transformation is 
          {HMS(0.), HMS(0.)}, {HMS(45.), HMS(-45.)}, {HMS(46.), HMS(-1.46)}, {HMS(14.4), HMS(-1.44)}, {HMS(15.4), HMS(-15.4)}, {HMS(16.4), HMS(-1.064)},
          {HMS(0.), HMS(0.)}, {HMS(15.), HMS(-45.)}, {HMS(66.), HMS(-7.06)}, {HMS(14.8), HMS(-1.49)}, {HMS(15.1), HMS(-15.2)}, {HMS(16.3), HMS(-1.006)}}
     };
-    CHECK(hmeigens::isUpperHessenberg(hmeigens::makeUpperHessenbergInPlace(testMatrixLarge), 0));
+    CHECK(hmeigens::isUpperHessenberg(hmeigens::makeUpperHessenbergInPlace(testMatrixLarge), HMS(0.)));
 }
 
 TEST_CASE("Eigenvalues solver test: the in-place upper Hessenberg transformation returns the correct reference.", "[eigenvalues_solver][makeUpperHessenbergInPlace]") {
@@ -207,28 +231,16 @@ TEST_CASE("Eigenvalues solver test: the in-place upper Hessenberg transformation
     // THEN  the identity Tr(A^m) = Tr(A_H^m) holds for all m values from 1 to A.size()
     //
     // Smallest meaningful size.
-    hmeigens::SquareMatrix testMatrix{
+    const hmeigens::SquareMatrix testMatrixExpected1{
         {{HMS(-2.), HMS(3.)},  {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},
          {HMS(3.), HMS(-1.)},  {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
          {HMS(-4.), HMS(-2.)}, {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
     };
-    const auto powers = matrixPowers(testMatrix);
-    hmeigens::makeUpperHessenbergInPlace(testMatrix);
-    const auto powersHessenberg = matrixPowers(testMatrix);
-    for (std::size_t m = 1; m <= testMatrix.size(); ++m) {
-        CAPTURE(m);
-        checkComplexAbs(
-            powersHessenberg[m].trace(),
-            powers[m].trace(),
-            hmeigens::eigenPreservationTolerance(
-                powers[1],
-                m,
-                powers[m-1].norm()
-            )
-        );
-    }
+    auto testMatrix1 = testMatrixExpected1;
+    hmeigens::makeUpperHessenbergInPlace(testMatrix1);
+    checkTracesIdentity(testMatrix1, testMatrixExpected1);
     // Larger size.
-    hmeigens::SquareMatrix testMatrixLarge{
+    const hmeigens::SquareMatrix testMatrixExpected2{
         {{HMS(1.), HMS(-1.)}, {HMS(2.), HMS(-.02)}, {HMS(3.), HMS(-.3)}, {HMS(-4.), HMS(.4)}, {HMS(-5.), HMS(5.)}, {HMS(-6.), HMS(.06)},
          {HMS(4.), HMS(-.4)}, {HMS(5.), HMS(-5.)}, {HMS(16.), HMS(-1.06)}, {HMS(14.), HMS(-1.4)}, {HMS(15.), HMS(-15.)}, {HMS(16.), HMS(-1.06)},
          {HMS(7.), HMS(-.07)}, {HMS(8.), HMS(-.8)}, {HMS(9.), HMS(-9.)}, {HMS(-.07), HMS(7.)}, {HMS(-.8), HMS(8.)}, {HMS(-9.), HMS(9.)},
@@ -236,21 +248,9 @@ TEST_CASE("Eigenvalues solver test: the in-place upper Hessenberg transformation
          {HMS(44.), HMS(-.44)}, {HMS(45.), HMS(-45.)}, {HMS(46.), HMS(-1.46)}, {HMS(14.4), HMS(-1.44)}, {HMS(15.4), HMS(-15.4)}, {HMS(16.4), HMS(-1.064)},
          {HMS(24.), HMS(-3.4)}, {HMS(15.), HMS(-45.)}, {HMS(66.), HMS(-7.06)}, {HMS(14.8), HMS(-1.49)}, {HMS(15.1), HMS(-15.2)}, {HMS(16.3), HMS(-1.006)}}
     };
-    const auto powersLarge = matrixPowers(testMatrixLarge);
-    hmeigens::makeUpperHessenbergInPlace(testMatrixLarge);
-    const auto powersHessenbergLarge = matrixPowers(testMatrixLarge);
-    for (std::size_t m = 1; m <= testMatrixLarge.size(); ++m) {
-        CAPTURE(m);
-        checkComplexAbs(
-            powersHessenbergLarge[m].trace(),
-            powersLarge[m].trace(),
-            hmeigens::eigenPreservationTolerance(
-                powersLarge[1],
-                m,
-                powersLarge[m-1].norm()
-            )
-        );
-    }
+    auto testMatrix2 = testMatrixExpected2;
+    hmeigens::makeUpperHessenbergInPlace(testMatrix2);
+    checkTracesIdentity(testMatrix2, testMatrixExpected2);
 }
 
 /* --------------------------------------------- */
@@ -580,6 +580,247 @@ TEST_CASE("Eigenvalues solver test: the exponent returned by scaleByLargestInPla
         testMatrixExpected2,
         0
     );
+}
+
+/* --------------------------------------------- */
+/* --- hmeigens::makeUpperTriangularInPlace ---- */
+/* --------------------------------------------- */
+//
+TEST_CASE("Eigenvalues solver test: the in-place upper triangular transformation throws when stallLimit is invalid.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
+    // GIVEN a matrix in upper Hessenberg form
+    // WHEN  hmeigens::makeUpperTriangularInPlace is called with stallLimit = 0
+    // THEN  it throws std::invalid_argument with the correct message and the matrix is unchanged
+    const hmeigens::SquareMatrix testMatrixExpected{
+        {{HMS(-2.), HMS(3.)},  {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},
+         {HMS(3.), HMS(-1.)},  {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
+         {HMS(0.), HMS(0.)}, {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
+    };
+    auto testMatrix = testMatrixExpected;
+    CHECK_THROWS_MATCHES(
+        hmeigens::makeUpperTriangularInPlace(testMatrix, hmeigens::getTolerance(testMatrix), 0, 5),
+        std::invalid_argument,
+        Catch::Matchers::MessageMatches(Catch::Matchers::ContainsSubstring("stallLimit cannot be 0."))
+    );
+    // 0 ULPs tolerance. The matrix has no work done on it.
+    checkMatrixULPs(testMatrix, testMatrixExpected, 0);
+}
+
+TEST_CASE("Eigenvalues solver test: 1x1 matrices are untouched by the in-place upper triangular transformation.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
+    // GIVEN a 1x1 matrix
+    // WHEN  hmeigens::makeUpperTriangularInPlace acts on it
+    // THEN  the matrix is untouched
+    //
+    // 0 ULPs tolerance. The matrix has no work done on it.
+    const hmeigens::SquareMatrix testMatrixExpected{{{HMS(6.7), HMS(4.2)}}};
+    auto testMatrix = testMatrixExpected;
+    checkMatrixULPs(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix,
+            hmeigens::getTolerance(testMatrix)
+        ),
+        testMatrixExpected,
+        0
+    );
+}
+
+TEST_CASE("Eigenvalues solver test: upper triangular matrices are the same within tolerance when handled by the in-place upper triangular transformation.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
+    // GIVEN an upper triangular matrix
+    // WHEN  hmeigens::makeUpperTriangularInPlace acts on it
+    // THEN  the matrix is the same within tolerance
+    //
+    // Null matrix. Exact as every rotation is the identity (manually built).
+    const hmeigens::SquareMatrix nullMatrix{10};
+    auto copyNull = nullMatrix;
+    hmeigens::makeUpperTriangularInPlace(copyNull, HMS(0.));
+    checkMatrixULPs(copyNull, nullMatrix, 0);
+    // Diagonal matrix.
+    const hmeigens::SquareMatrix testMatrixExpected1{
+        {{HMS(1.), HMS(1.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},   {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(6.), HMS(6.)}, {HMS(0.), HMS(0.)},   {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(11.), HMS(11.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},   {HMS(16.), HMS(16.)}}
+    };
+    auto testMatrix1 = testMatrixExpected1;
+    const auto tolerance1 = hmeigens::getTolerance(testMatrix1);
+    hmeigens::makeUpperTriangularInPlace(testMatrix1, tolerance1);
+    checkMatrixAbs(testMatrix1, testMatrixExpected1, tolerance1);
+    // Upper triangular matrix.
+    const hmeigens::SquareMatrix testMatrixExpected2{
+        {{HMS(1.), HMS(1.)}, {HMS(2.), HMS(2.)}, {HMS(3.), HMS(3.)},   {HMS(4.), HMS(4.)},
+         {HMS(0.), HMS(0.)}, {HMS(6.), HMS(6.)}, {HMS(7.), HMS(7.)},   {HMS(8.), HMS(8.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(11.), HMS(11.)}, {HMS(12.), HMS(12.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},   {HMS(16.), HMS(16.)}}
+    };
+    auto testMatrix2 = testMatrixExpected2;
+    const auto tolerance2 = hmeigens::getTolerance(testMatrix2);
+    hmeigens::makeUpperTriangularInPlace(testMatrix2, tolerance2);
+    checkMatrixAbs(testMatrix2, testMatrixExpected2, tolerance2);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place upper triangular transformation returns the correct reference.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::makeUpperTriangularInPlace acts on it
+    // THEN  the returned reference matches the one of the matrix it was called on
+    hmeigens::SquareMatrix testMatrix{
+        {{HMS(-2.), HMS(3.)},  {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},
+         {HMS(3.), HMS(-1.)},  {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
+         {HMS(0.), HMS(0.)}, {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
+    };
+    CHECK(&testMatrix == &hmeigens::makeUpperTriangularInPlace(testMatrix, hmeigens::getTolerance(testMatrix)));
+}
+
+TEST_CASE("Eigenvalues solver test: in-place upper triangular transformation is the correct shape.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
+    // GIVEN a matrix in upper Hessenberg form
+    // WHEN  hmeigens::makeUpperTriangularInPlace acts on it
+    // THEN  the matrix is upper triangular within tolerance
+    SKIP("This test will be implemented soon.");
+}
+
+/* ----------------------------- */
+/* --------- IMPORTANT --------- */
+/* ----------------------------- */
+//
+// The two test cases below together verify that a matrix that has been processed by hmeigens::makeUpperTriangularInPlace is similar to the input.
+// See the analogous notice for the tests of hmeigens::makeUpperHessenbergInPlace for additional information.
+
+TEST_CASE("Eigenvalues solver test: the in-place upper triangular transformation preserves the norm.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
+    // GIVEN a matrix in upper Hessenberg form
+    // WHEN  hmeigens::makeUpperTriangularInPlace acts on it
+    // THEN  the norm before and after the operation is the same within tolerance
+    //
+    // Tolerance here is the one computed by hmeigens::normPreservationTolerance().
+    //
+    // Small.
+    const hmeigens::SquareMatrix testMatrixExpected1{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
+    };
+    auto testMatrix1 = testMatrixExpected1;
+    hmeigens::makeUpperTriangularInPlace(
+        testMatrix1,
+        hmeigens::getTolerance(testMatrix1)
+    );
+    checkRealAbs(
+        testMatrix1.norm(),
+        testMatrixExpected1.norm(),
+        hmeigens::normPreservationTolerance(testMatrixExpected1)
+    );
+    // Large.
+    const hmeigens::SquareMatrix testMatrixExpected2{
+        {{HMS(1.), HMS(-1.)}, {HMS(2.), HMS(-.02)}, {HMS(3.), HMS(-.3)},    {HMS(-4.), HMS(.4)},     {HMS(-5.), HMS(5.)},     {HMS(-6.), HMS(.06)},
+         {HMS(4.), HMS(-.4)}, {HMS(5.), HMS(-5.)},  {HMS(16.), HMS(-1.06)}, {HMS(14.), HMS(-1.4)},   {HMS(15.), HMS(-15.)},   {HMS(16.), HMS(-1.06)},
+         {HMS(0.), HMS(0.)},  {HMS(8.), HMS(-.8)},  {HMS(9.), HMS(-9.)},    {HMS(-.07), HMS(7.)},    {HMS(-.8), HMS(8.)},     {HMS(-9.), HMS(9.)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},   {HMS(25.), HMS(-4.06)}, {HMS(13.), HMS(-2.2)},   {HMS(11.), HMS(-11.)},   {HMS(10.), HMS(-.06)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},   {HMS(0.), HMS(0.)},     {HMS(14.4), HMS(-1.44)}, {HMS(15.4), HMS(-15.4)}, {HMS(16.4), HMS(-1.064)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},   {HMS(0.), HMS(0.)},     {HMS(0.), HMS(0.)},      {HMS(15.1), HMS(-15.2)}, {HMS(16.3), HMS(-1.006)}}
+    };
+    auto testMatrix2 = testMatrixExpected2;
+    hmeigens::makeUpperTriangularInPlace(
+        testMatrix2,
+        hmeigens::getTolerance(testMatrix2)
+    );
+    checkRealAbs(
+        testMatrix2.norm(),
+        testMatrixExpected2.norm(),
+        hmeigens::normPreservationTolerance(testMatrixExpected2)
+    );
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place upper triangular transformation preserves the eigenvalues.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
+    // GIVEN a matrix A in upper Hessenberg form
+    // WHEN  hmeigens::makeUpperTriangularInPlace acts on it and transforms it into A_T
+    // THEN  the identity Tr(A^m) = Tr(A_T^m) holds for all m values from 1 to A.size()
+    //
+    // Small.
+    const hmeigens::SquareMatrix testMatrixExpected1{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
+    };
+    auto testMatrix1 = testMatrixExpected1;
+    hmeigens::makeUpperTriangularInPlace(
+        testMatrix1,
+        hmeigens::getTolerance(testMatrix1)
+    );
+    checkTracesIdentity(testMatrix1, testMatrixExpected1);
+    // Large.
+    const hmeigens::SquareMatrix testMatrixExpected2{
+        {{HMS(1.), HMS(-1.)}, {HMS(2.), HMS(-.02)}, {HMS(3.), HMS(-.3)},    {HMS(-4.), HMS(.4)},     {HMS(-5.), HMS(5.)},     {HMS(-6.), HMS(.06)},
+         {HMS(4.), HMS(-.4)}, {HMS(5.), HMS(-5.)},  {HMS(16.), HMS(-1.06)}, {HMS(14.), HMS(-1.4)},   {HMS(15.), HMS(-15.)},   {HMS(16.), HMS(-1.06)},
+         {HMS(0.), HMS(0.)},  {HMS(8.), HMS(-.8)},  {HMS(9.), HMS(-9.)},    {HMS(-.07), HMS(7.)},    {HMS(-.8), HMS(8.)},     {HMS(-9.), HMS(9.)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},   {HMS(25.), HMS(-4.06)}, {HMS(13.), HMS(-2.2)},   {HMS(11.), HMS(-11.)},   {HMS(10.), HMS(-.06)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},   {HMS(0.), HMS(0.)},     {HMS(14.4), HMS(-1.44)}, {HMS(15.4), HMS(-15.4)}, {HMS(16.4), HMS(-1.064)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},   {HMS(0.), HMS(0.)},     {HMS(0.), HMS(0.)},      {HMS(15.1), HMS(-15.2)}, {HMS(16.3), HMS(-1.006)}}
+    };
+    auto testMatrix2 = testMatrixExpected2;
+    hmeigens::makeUpperTriangularInPlace(
+        testMatrix2,
+        hmeigens::getTolerance(testMatrix2)
+    );
+    checkTracesIdentity(testMatrix2, testMatrixExpected2);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place upper triangular transformation throws when triangularization fails.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
+    // GIVEN a matrix in upper Hessenberg form
+    // WHEN  hmeigens::makeUpperTriangularInPlace fails to triangularize it within attemptsLimit
+    // THEN  it throws std::runtime_error with the correct message
+    //
+    // This is a matrix which is known to fail without exceptional shifts, as its Wilkinson shift is always 0. so it comes back unchanged at every iteration.
+    hmeigens::SquareMatrix testMatrix1{
+        {{HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)},
+         {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}}
+    };
+    CHECK_THROWS_MATCHES(
+        hmeigens::makeUpperTriangularInPlace(testMatrix1, hmeigens::getTolerance(testMatrix1), 10, 0),
+        std::runtime_error,
+        Catch::Matchers::MessageMatches(Catch::Matchers::ContainsSubstring("Number of eigenvalues found: 0."))
+    );
+    // This matrix also fails, but the bottom row is all 0., so the first eigenvalue is found.
+    hmeigens::SquareMatrix testMatrix2{
+        {{HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}}
+    };
+    CHECK_THROWS_MATCHES(
+        hmeigens::makeUpperTriangularInPlace(testMatrix2, hmeigens::getTolerance(testMatrix2), 10, 0),
+        std::runtime_error,
+        Catch::Matchers::MessageMatches(Catch::Matchers::ContainsSubstring("Number of eigenvalues found: 1."))
+    );
+}
+
+TEST_CASE("Eigenvalues solver test: a failed in-place upper triangular transformation preserves matrix similarity.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
+    // GIVEN a matrix in upper Hessenberg form
+    // WHEN  hmeigens::makeUpperTriangularInPlace fails to triangularize it within attemptsLimit
+    // THEN  the matrix is left similar to the original one
+    const hmeigens::SquareMatrix testMatrixExpected{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},   {HMS(7.), HMS(0.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},  {HMS(1.), HMS(1.)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},    {HMS(0.), HMS(0.)},   {HMS(5.), HMS(0.)}}
+    };
+    auto testMatrix = testMatrixExpected;
+    // A failure will always result in it throwing.
+    REQUIRE_THROWS_AS(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix,
+            // A tolerance of 0. ensures the reduction will never succeed as the matrix can never deflate.
+            HMS(0.),
+            // A few passes to change it significantly enough.
+            3,
+            0
+        ),
+        std::runtime_error
+    );
+    checkRealAbs(
+        testMatrix.norm(),
+        testMatrixExpected.norm(),
+        hmeigens::normPreservationTolerance(testMatrixExpected)
+    );
+    checkTracesIdentity(testMatrix, testMatrixExpected);
 }
 
 #undef HMS

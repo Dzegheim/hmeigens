@@ -124,6 +124,12 @@ namespace hmeigens {
     /// @param stallLimit The number of iterations the Wilkinson shift is applied before an exceptional shift. Defaulted to `10`.
     /// @param attemptsLimit The number of exceptional shifts that are attempted per eigenvalue before giving up. Defaulted to `5`.
     /// @return A reference to the given `hmeigens::SquareMatrix`, modified to be in upper triangular form within tolerance.
+    /// @throws std::runtime_error if the reduction still fails after `attemptsLimit` exceptional shifts.
+    /// @throws std::invalid_argument if `stallLimit == 0`, as this causes an infinite loop.
+    /// @warning If the triangularization fails, the matrix is left in the state it is in after the last shift is undone, therefore similarity to the input is preserved.
+    /// @note The values of `stallLimit` and `attemptsLimit` should be small numbers. Increasing them too much gives increasingly diminishing returns.
+    /// @pre `matrix` must be finite as per `hmeigens::isFinite()` and in upper Hessenberg form.
+    /// @pre `tolerance` must be finite as per `std::isfinite()`. It must also be non-negative, as the function performs no checks on it. The recommended value is the one computed from `hmeigens::getTolerance()`.
     /// @sa hmeigens::makeUpperHessenberg
     /// @sa hmeigens::makeUpperHessenbergInPlace
     SquareMatrix& makeUpperTriangularInPlace(SquareMatrix& matrix, const Scalar tolerance, const std::uint64_t stallLimit = 10, const std::uint64_t attemptsLimit = 5);
