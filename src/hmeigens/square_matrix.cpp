@@ -7,7 +7,8 @@
 //     - adjointInPlace();
 //     - adjoint() const;
 //     - trace() const;
-//     - diagonal() const.
+//     - diagonal() const;
+//     - largestComponent() const.
 // Definitions (hmeigens):
 //     - operator*(const SquareMatrix&, const SquareMatrix&).
 #include "hmeigens/square_matrix.hpp"
@@ -72,6 +73,10 @@ hmeigens::SquareMatrix::Container hmeigens::SquareMatrix::diagonal() const {
         diag[i] = (*this)(i, i);
     }
     return diag;
+}
+
+hmeigens::Scalar hmeigens::SquareMatrix::largestComponent() const {
+    return hmeigens::detail::largestComponent(body_);
 }
 
 // The base algorithm would be, given P=L*R:

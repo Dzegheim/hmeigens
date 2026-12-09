@@ -21,6 +21,7 @@
 //     - adjoint() const;
 //     - trace() const;
 //     - diagonal() const;
+//     - largestComponent() const;
 //     - getIndex(std::size_t, std::size_t) const;
 //     - <CanBeSize, CanBeSize> checkIndex(Row, Col) const.
 // Declarations (hmeigens):
@@ -321,6 +322,11 @@ namespace hmeigens {
         /// @return An `hmeigens::SquareMatrix::Container` holding the diagonal elements of the matrix, from top left to bottom right.
         /// @throws std::bad_alloc if the memory could not be allocated on the machine.
         [[nodiscard]] Container diagonal() const;
+
+        /// @brief Finds the real or imaginary component with the largest absolute value among the elements of the matrix.
+        /// @return The largest absolute value among the real or imaginary components of the elements of the matrix.
+        /// @pre All elements of the matrix must be finite.
+        [[nodiscard]] Scalar largestComponent() const;
 
         private:
         // Member function for computing the index of an element given the row and col (column).

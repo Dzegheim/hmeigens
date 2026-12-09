@@ -11,6 +11,7 @@
 //      - hmeigens::SquareMatrix::adjoint;
 //      - hmeigens::SquareMatrix::trace;
 //      - hmeigens::SquareMatrix::diagonal;
+//      - hmeigens::SquareMatrix::largestComponent;
 //      - hmeigens::operator*.
 #include "hmeigens/tolerances.hpp"
 #include "hmeigens/square_matrix.hpp"
@@ -1178,6 +1179,42 @@ TEST_CASE("Square matrix test: the diagonal is correct.", "[square_matrix][Squar
             0
         );
     }
+}
+
+/* --------------------------------------------------------------- */
+/* ---------- hmeigens::SquareMatrix::largestComponent ----------- */
+/* --------------------------------------------------------------- */
+//
+TEST_CASE("Square matrix test: the largest component is correct.", "[square_matrix][SquareMatrix][largestComponent]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::SquareMatrix::largestComponent is called on it
+    // THEN  it returns the expected value
+    //
+    // Tests are all exact. No operation is performed on the data.
+    //
+    // Value tests on boundaries and various cases are already performed in hmeigens::detail::largestComponent()'s tests, that this function wraps. The tests here just verify that is covers the whole matrix.
+    //
+    checkRealULPs(
+        hmeigens::SquareMatrix{9}.largestComponent(),
+        HMS(0.),
+        0
+    );
+    checkRealULPs(
+        hmeigens::SquareMatrix{
+            {{HMS(1.), HMS(-1.)}, {HMS(2.), HMS(-2.)},
+             {HMS(3.), HMS(-3.)}, {HMS(4.), HMS(-4.)}}
+        }.largestComponent(),
+        HMS(4.),
+        0
+    );
+    checkRealULPs(
+        hmeigens::SquareMatrix{
+            {{HMS(10.), HMS(-10.)}, {HMS(2.), HMS(-2.)},
+             {HMS(3.), HMS(-3.)},   {HMS(4.), HMS(-4.)}}
+        }.largestComponent(),
+        HMS(10.),
+        0
+    );
 }
 
 /* --------------------------------------------------------------- */
