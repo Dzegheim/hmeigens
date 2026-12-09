@@ -7,7 +7,8 @@
 //      - hmeigens::makeUpperHessenberg;
 //      - hmeigens::scaleInPlace;
 //      - hmeigens::scaleByLargestInPlace;
-//      - hmeigens::makeUpperTriangularInPlace.
+//      - hmeigens::makeUpperTriangularInPlace;
+//      - hmeigens::makeUpperTriangular.
 #include "hmeigens/eigenvalues_solver.hpp"
 #include "hmeigens/predicates.hpp"
 #include "hmeigens/tolerances.hpp"
@@ -257,7 +258,7 @@ TEST_CASE("Eigenvalues solver test: the in-place upper Hessenberg transformation
 /* ------- hmeigens::makeUpperHessenberg ------- */
 /* --------------------------------------------- */
 //
-TEST_CASE("Eigenvalues solver test: the copying upper Hessenberg transformation behaves exactly like the in place version without altering the input matrix.", "[eigenvalues_solver][makeUpperHessenberg]") {
+TEST_CASE("Eigenvalues solver test: the copying upper Hessenberg transformation behaves exactly like the in-place version without altering the input matrix.", "[eigenvalues_solver][makeUpperHessenberg]") {
     // GIVEN a matrix
     // WHEN  hmeigens::makeUpperHessenberg acts on it
     // THEN  the returned matrix is identical to what would be produced by hmeigens::makeUpperHessenbergInPlace and the input is unchanged
@@ -939,6 +940,37 @@ TEST_CASE("Eigenvalues solver test: a failed in-place upper triangular transform
         hmeigens::normPreservationTolerance(testMatrixExpected)
     );
     checkTracesIdentity(testMatrix, testMatrixExpected);
+}
+
+/* --------------------------------------------- */
+/* ------- hmeigens::makeUpperTriangular ------- */
+/* --------------------------------------------- */
+//
+TEST_CASE("Eigenvalues solver test: the copying upper triangular transformation behaves exactly like the in-place version without altering the input matrix.", "[eigenvalues_solver][makeUpperTriangular]") {
+    // GIVEN a matrix in upper Hessenberg form
+    // WHEN  hmeigens::makeUpperTriangular acts on it
+    // THEN  the returned matrix is identical to what would be produced by hmeigens::makeUpperTriangularInPlace and the input is unchanged
+    //
+    // No other test is needed as this function only copies the matrix then calls the in-place function on it.
+    //
+    // Tolerance is 0 ULPs on both checks:
+    // - the first is to ensure the input is completely unchanged;
+    // - the second is to ensure the behaviour is identical.
+    //
+    hmeigens::SquareMatrix testMatrix{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
+    };
+    // This tolerance is the deflation one for the triangularization, not the one for the checks.
+    const auto tolerance = hmeigens::getTolerance(testMatrix);
+    const auto copyMatrix = testMatrix;
+    const auto result = hmeigens::makeUpperTriangular(testMatrix, tolerance);
+    // Check that the input is unchanged.
+    checkMatrixULPs(testMatrix, copyMatrix, 0);
+    // Now testMatrix can be changed, and recycling it spares a copy.
+    hmeigens::makeUpperTriangularInPlace(testMatrix, tolerance);
+    checkMatrixULPs(result, testMatrix, 0);
 }
 
 #undef HMS

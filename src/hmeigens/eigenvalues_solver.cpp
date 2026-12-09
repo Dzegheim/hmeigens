@@ -5,7 +5,8 @@
 //     - scaleByLargestInPlace(SquareMatrix&);
 //     - makeUpperHessenbergInPlace(SquareMatrix&);
 //     - makeUpperHessenberg(SquareMatrix);
-//     - makeUpperTriangularInPlace(SquareMatrix&, const Scalar, const std::uint64_t, const std::uint64_t).
+//     - makeUpperTriangularInPlace(SquareMatrix&, const Scalar, const std::uint64_t, const std::uint64_t);
+//     - makeUpperTriangular(SquareMatrix, const Scalar, const std::uint64_t, const std::uint64_t).
 #include "hmeigens/eigenvalues_solver.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/scalar.hpp"
@@ -162,5 +163,12 @@ hmeigens::SquareMatrix& hmeigens::makeUpperTriangularInPlace(hmeigens::SquareMat
         }
         matrix(last, last-1) = hmeigens::Complex{};
     }
+    return matrix;
+}
+
+// Defaults: stallLimit = 10, attemptsLimit = 5.
+hmeigens::SquareMatrix hmeigens::makeUpperTriangular(hmeigens::SquareMatrix matrix, const hmeigens::Scalar tolerance, const std::uint64_t stallLimit, const std::uint64_t attemptsLimit) {
+    // These lines are split to allow for the parameter to be returned by name, so the compiler can move it rather than copying it again.
+    hmeigens::makeUpperTriangularInPlace(matrix, tolerance, stallLimit, attemptsLimit);
     return matrix;
 }

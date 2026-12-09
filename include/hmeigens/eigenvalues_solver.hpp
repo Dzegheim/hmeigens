@@ -5,7 +5,8 @@
 //     - scaleByLargestInPlace(SquareMatrix&);
 //     - makeUpperHessenbergInPlace(SquareMatrix&);
 //     - makeUpperHessenberg(SquareMatrix);
-//     - makeUpperTriangularInPlace(SquareMatrix&, const Scalar, const std::uint64_t, const std::uint64_t).
+//     - makeUpperTriangularInPlace(SquareMatrix&, const Scalar, const std::uint64_t, const std::uint64_t);
+//     - makeUpperTriangular(SquareMatrix, const Scalar, const std::uint64_t, const std::uint64_t).
 #ifndef HMEIGENS_EIGENVALUES_SOLVER_HPP
 #define HMEIGENS_EIGENVALUES_SOLVER_HPP
 
@@ -57,6 +58,7 @@ namespace hmeigens {
     /// @pre `matrix` must be finite as per `hmeigens::isFinite()`.
     /// @sa hmeigens::makeUpperHessenberg
     /// @sa hmeigens::makeUpperTriangularInPlace
+    /// @sa hmeigens::makeUpperTriangular
     SquareMatrix& makeUpperHessenbergInPlace(SquareMatrix& matrix);
 
     /// @brief Computes an upper Hessenberg matrix similar to the input, via Householder reflections.
@@ -69,9 +71,10 @@ namespace hmeigens {
     /// @pre `matrix` must be finite as per `hmeigens::isFinite()`.
     /// @sa hmeigens::makeUpperHessenbergInPlace
     /// @sa hmeigens::makeUpperTriangularInPlace
+    /// @sa hmeigens::makeUpperTriangular
     [[nodiscard]] SquareMatrix makeUpperHessenberg(SquareMatrix matrix);
 
-    /// @brief Transforms a matrix into a similar matrix in upper triangular form via the shifted QR algorithm, within tolerance.
+    /// @brief Transforms an upper Hessenberg matrix into a similar matrix in upper triangular form via the shifted QR algorithm, within tolerance.
     ///
     /// Given a matrix \f(\mathbf{M}\f) of size \f(n\f), it is always possible to transform it into a similar matrix in upper Hessenberg form (see `hmeigens::makeUpperHessenbergInPlace`), therefore without loss of generality \f(\mathbf{M}\f) can be assumed to be already in that form for this discussion. It is also always possible to transform this matrix into a similar upper triangular matrix, which necessarily has the eigenvalues on the diagonal. This can be achieved via the shifted QR algorithm, which will be briefly described here.
     ///
@@ -132,7 +135,28 @@ namespace hmeigens {
     /// @pre `tolerance` must be finite as per `std::isfinite()`. It must also be non-negative, as the function performs no checks on it. The recommended value is the one computed from `hmeigens::getTolerance()`.
     /// @sa hmeigens::makeUpperHessenberg
     /// @sa hmeigens::makeUpperHessenbergInPlace
+    /// @sa hmeigens::makeUpperTriangular
     SquareMatrix& makeUpperTriangularInPlace(SquareMatrix& matrix, const Scalar tolerance, const std::uint64_t stallLimit = 10, const std::uint64_t attemptsLimit = 5);
+
+    /// @brief Computes an upper triangular matrix similar to the upper Hessenberg input, via the shifted QR algorithm, within tolerance.
+    ///
+    /// See `hmeigens::makeUpperTriangularInPlace` for information on the algebra. The only difference is that this function returns a copy and does not alter the input.
+    /// @param matrix The upper Hessenberg matrix whose upper triangular matrix form is computed.
+    /// @param tolerance The value of the modulus under which a complex number is considered to be `0.`. It is recommended to use the one computed in `hmeigens::getTolerance`.
+    /// @param stallLimit The number of iterations the Wilkinson shift is applied before an exceptional shift. Defaulted to `10`.
+    /// @param attemptsLimit The number of exceptional shifts that are attempted per eigenvalue before giving up. Defaulted to `5`.
+    /// @return A matrix in upper triangular form that is similar to the input.
+    /// @throws std::runtime_error if the reduction still fails after `attemptsLimit` exceptional shifts.
+    /// @throws std::invalid_argument if `stallLimit == 0`, as this causes an infinite loop.
+    /// @throws std::bad_alloc if memory to construct `matrix` cannot be allocated on the machine.
+    /// @warning This function simply calls `hmeigens::makeUpperTriangularInPlace` on the copied input. If the triangularization fails, the exception thrown by the in-place function propagates, and the partially solved matrix is lost. If it is important for it to be preserved, use the in-place version on a copy instead.
+    /// @note The values of `stallLimit` and `attemptsLimit` should be small numbers. Increasing them too much gives increasingly diminishing returns.
+    /// @pre `matrix` must be finite as per `hmeigens::isFinite()` and in upper Hessenberg form.
+    /// @pre `tolerance` must be finite as per `std::isfinite()`. It must also be non-negative, as the function performs no checks on it. The recommended value is the one computed from `hmeigens::getTolerance()`.
+    /// @sa hmeigens::makeUpperHessenberg
+    /// @sa hmeigens::makeUpperHessenbergInPlace
+    /// @sa hmeigens::makeUpperTriangularInPlace
+    [[nodiscard]] SquareMatrix makeUpperTriangular(SquareMatrix matrix, const Scalar tolerance, const std::uint64_t stallLimit = 10, const std::uint64_t attemptsLimit = 5);
 
 }
 
