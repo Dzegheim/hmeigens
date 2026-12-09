@@ -3,6 +3,7 @@
 // Definitions (hmeigens::detail):
 //     - twoNorm(std::span<const Complex>, Scalar);
 //     - complexUnitVector(Complex);
+//     - largestComponent(std::span<const Complex>);
 //     - scaleComplex(const Complex, const int);
 //     - normalizeVectorInPlace(std::span<Complex>).
 #include "hmeigens/detail/algebra_helpers.hpp"
@@ -51,6 +52,16 @@ hmeigens::Complex hmeigens::detail::complexUnitVector(hmeigens::Complex input) {
     return input;
 }
 
+hmeigens::Scalar hmeigens::detail::largestComponent(std::span<const hmeigens::Complex> vector) {
+    return std::ranges::max(
+        vector | std::views::transform(
+            [] (const auto& z) {
+                return std::max(std::abs(z.real()), std::abs(z.imag()));
+            }
+        )
+    );
+}
+
 hmeigens::Complex hmeigens::detail::scaleComplex(const hmeigens::Complex z, const int exponent) {
     return hmeigens::Complex{
         std::scalbn(z.real(), exponent),
@@ -59,14 +70,7 @@ hmeigens::Complex hmeigens::detail::scaleComplex(const hmeigens::Complex z, cons
 }
 
 hmeigens::Scalar hmeigens::detail::normalizeVectorInPlace(std::span<hmeigens::Complex> vector) {
-    // Here largest is the real or imaginary component with the largest absolute value among the elements of vector.
-    const auto largest = std::ranges::max(
-        vector | std::views::transform(
-            [] (const auto& z) {
-                return std::max(std::abs(z.real()), std::abs(z.imag()));
-            }
-        )
-    );
+    const auto largest = hmeigens::detail::largestComponent(vector);
     if (largest == hmeigens::Scalar{}) {
         // Here checking for exactly 0. is warranted, as std::ilogb is problematic for this value only, and if largest is 0. then vector is the null vector.
         return hmeigens::Scalar{};

@@ -6,6 +6,7 @@
 //      - hmeigens::detail::twoNorm;
 //      - hmeigens::detail::complexUnitVector;
 //      - hmeigens::detail::product;
+//      - hmeigens::detail::largestComponent;
 //      - hmeigens::detail::scaleComplex;
 //      - hmeigens::detail::normalizeVectorInPlace.
 #include "hmeigens/detail/algebra_helpers.hpp"
@@ -39,6 +40,7 @@ constexpr std::uint64_t CUVTol = 2*HMEIGENS_HYPOT_ULPS+1;
 
 // Others.
 constexpr hmeigens::Scalar max = std::numeric_limits<hmeigens::Scalar>::max();
+constexpr hmeigens::Scalar lowest = std::numeric_limits<hmeigens::Scalar>::lowest();
 constexpr hmeigens::Scalar min = std::numeric_limits<hmeigens::Scalar>::min();
 constexpr hmeigens::Scalar denormMin = std::numeric_limits<hmeigens::Scalar>::denorm_min();
 
@@ -347,6 +349,123 @@ TEST_CASE("Complex product test: the value is correct.", "[algebra_helpers][deta
             hmeigens::Complex{HMS(3.), HMS(4.)}
             ),
         hmeigens::Complex{HMS(-5.), HMS(10.)},
+        0
+    );
+}
+
+/* ------------------------------------------------ */
+/* ------ hmeigens::detail::largestComponent ------ */
+/* ------------------------------------------------ */
+//
+TEST_CASE("Largest component test: the value is correct.", "[algebra_helpers][detail][largestComponent]") {
+    // GIVEN a vector of complex numbers
+    // WHEN  hmeigens::detail::largestComponent acts on it
+    // THEN  it returns the expected value
+    //
+    // Tests are all exact. No operation is performed on the data.
+    //
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{HMS(0.)}
+        ),
+        HMS(0.),
+        0
+    );
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{
+                {HMS(-0.), HMS(-0.)},
+                {HMS(-0.), HMS(-0.)},
+                {HMS(-0.), HMS(-0.)}
+            }
+        ),
+        HMS(0.),
+        0
+    );
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{
+                {HMS(-3.), HMS(2.)}
+            }
+        ),
+        HMS(3.),
+        0
+    );
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{
+                {HMS(1.), HMS(1.)},
+                {HMS(-.5), HMS(-70.)},
+                {HMS(2.), HMS(0.)}
+            }
+        ),
+        HMS(70.),
+        0
+    );
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{
+                {HMS(1.e-6), HMS(1.e-6)},
+                {HMS(1.e-6), HMS(1.e-6)},
+                {HMS(6.7), HMS(1.e-6)}
+            }
+        ),
+        HMS(6.7),
+        0
+    );
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{
+                {HMS(6.7), HMS(1.e-6)},
+                {HMS(1.e-6), HMS(1.e-6)},
+                {HMS(1.e-6), HMS(1.e-6)}
+            }
+        ),
+        HMS(6.7),
+        0
+    );
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{
+                {HMS(-4.2), HMS(4.2)}
+            }
+        ),
+        HMS(4.2),
+        0
+    );
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{
+                {lowest, HMS(0.)}
+            }
+        ),
+        max,
+        0
+    );
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{
+                {max, HMS(0.)}
+            }
+        ),
+        max,
+        0
+    );
+    checkRealULPs(
+        hmeigens::detail::largestComponent(
+            hmeigens::SquareMatrix::Container{
+                {HMS(0.), HMS(0.)},
+                {HMS(0.), HMS(0.)},
+                {HMS(0.), HMS(0.)},
+                {HMS(0.), HMS(0.)},
+                {HMS(0.), denormMin},
+                {HMS(0.), HMS(0.)},
+                {HMS(0.), HMS(0.)},
+                {HMS(0.), HMS(0.)},
+                {HMS(0.), HMS(0.)}
+            }
+        ),
+        denormMin,
         0
     );
 }
