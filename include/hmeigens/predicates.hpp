@@ -4,7 +4,8 @@
 //     - isFinite(const SquareMatrix&);
 //     - getTolerance(const SquareMatrix&);
 //     - isUpperHessenberg(const SquareMatrix&, const Scalar);
-//     - isUpperTriangular(const SquareMatrix&, const Scalar).
+//     - isUpperTriangular(const SquareMatrix&, const Scalar);
+//     - isScalableBy(const SquareMatrix&, const int).
 #ifndef HMEIGENS_PREDICATES_HPP
 #define HMEIGENS_PREDICATES_HPP
 
@@ -83,6 +84,17 @@ namespace hmeigens {
     /// @pre `tolerance` must be finite as per `std::isfinite()`. It must also be non-negative, as the function performs no checks on it. Giving a negative value will result in a meaningless trivially `false` result (except for \f(1\times1\f) matrices, for which the function always returns `true`).
     /// @sa hmeigens::isUpperHessenberg
     [[nodiscard]] bool isUpperTriangular(const SquareMatrix& matrix, const Scalar tolerance);
+
+    /// @brief Checks whether `matrix.largestComponent()` is finite when scaled by \f(2^m\f).
+    /// @param matrix The matrix to be checked.
+    /// @param exponent The value of \f(m\f).
+    /// @return `true` if the largest component of the matrix multiplied by \f(2^m\f) is finite, `false` otherwise.
+    /// @note Values that underflow still report as `true`. This function only verifies finiteness.
+    /// @pre `matrix` must be finite as per `hmeigens::isFinite()`.
+    /// @sa hmeigens::scaleInPlace
+    /// @sa hmeigens::scaleByLargestInPlace
+    [[nodiscard]] bool isScalableBy(const SquareMatrix& matrix, const int exponent);
+
 }
 
 #endif

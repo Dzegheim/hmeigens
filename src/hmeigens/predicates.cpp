@@ -4,13 +4,15 @@
 //     - isFinite(const SquareMatrix&);
 //     - getTolerance(const SquareMatrix&);
 //     - isUpperHessenberg(const SquareMatrix&, const Scalar);
-//     - isUpperTriangular(const SquareMatrix&, const Scalar).
+//     - isUpperTriangular(const SquareMatrix&, const Scalar);
+//     - isScalableBy(const SquareMatrix&, const int).
 #include "hmeigens/predicates.hpp"
 #include "hmeigens/constants.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/scalar.hpp"
+#include "hmeigens/detail/algebra_helpers.hpp"
 
-#include <cmath>         // For std::isfinite
+#include <cmath>         // For std::isfinite, std::scalbn
 #include <cstddef>       // For std::size_t
 #include <complex>       // For std::abs
 
@@ -62,4 +64,10 @@ bool hmeigens::isUpperTriangular(const hmeigens::SquareMatrix& matrix, const hme
         }
     }
     return hmeigens::isUpperHessenberg(matrix, tolerance);
+}
+
+bool hmeigens::isScalableBy(const hmeigens::SquareMatrix& matrix, const int exponent) {
+    return std::isfinite(
+        std::scalbn(matrix.largestComponent(), exponent)
+    );
 }

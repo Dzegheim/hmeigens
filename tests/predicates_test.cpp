@@ -5,8 +5,8 @@
 //     - hmeigens::isFinite;
 //     - hmeigens::getTolerance;
 //     - hmeigens::isUpperHessenberg;
-//     - hmeigens::isUpperTriangular.
-
+//     - hmeigens::isUpperTriangular;
+//     - hmeigens::isScalableBy.
 #include "hmeigens/scalar.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/predicates.hpp"
@@ -33,6 +33,9 @@ constexpr hmeigens::Scalar NaN = std::numeric_limits<hmeigens::Scalar>::quiet_Na
 constexpr hmeigens::Scalar Inf = std::numeric_limits<hmeigens::Scalar>::infinity();
 constexpr hmeigens::Scalar max = std::numeric_limits<hmeigens::Scalar>::max();
 constexpr hmeigens::Scalar lowest = std::numeric_limits<hmeigens::Scalar>::lowest();
+constexpr hmeigens::Scalar denormMin = std::numeric_limits<hmeigens::Scalar>::denorm_min();
+// 1024 for double, 128 for float.
+constexpr int maxExp = std::numeric_limits<hmeigens::Scalar>::max_exponent;
 
 /* ------------------------------------------------ */
 /* ------------------ Test cases ------------------ */
@@ -377,6 +380,143 @@ TEST_CASE("Predicates test: a non-upper triangular matrix is correctly identifie
     testMatrix3(3,2) = testMatrix3(0,0); // Value of (1.; 0.).
     testMatrix3(3,0) = testMatrix3(0,1); // Value of (0.; 0.).
     CHECK_FALSE(hmeigens::isUpperTriangular(testMatrix3, tolerance3));
+}
+
+/* ------------------------------------------------ */
+/* ------------ hmeigens::isScalableBy ------------ */
+/* ------------------------------------------------ */
+//
+TEST_CASE("Predicates test: hmeigens::isScalableBy correctly identifies scalable matrices.", "[predicates][isScalableBy]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::isScalableBy is called on it with various exponents
+    // THEN  it reports correctly whether the matrix would be scalable or not
+    //
+    // Null matrix. Always ok to scale.
+    CHECK(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{8},
+            12345
+        )
+    );
+    // Extreme values.
+    // Max unscaled.
+    CHECK(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{max, HMS(0.)}}
+            },
+            0
+        )
+    );
+    // Overflow.
+    CHECK_FALSE(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{max, HMS(0.)}}
+            },
+            1
+        )
+    );
+    // Large value.
+    CHECK(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{max/HMS(2.), HMS(0.)}}
+            },
+            1
+        )
+    );
+    // Large value that overflows.
+    CHECK_FALSE(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{max/HMS(2.), HMS(0.)}}
+            },
+            2
+        )
+    );
+    // Negative value, large exponent.
+    CHECK(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{HMS(-1.5), HMS(0.)}}
+            },
+            maxExp-1
+        )
+    );
+    // Same but larger exponent: overflow.
+    CHECK_FALSE(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{HMS(-1.5), HMS(0.)}}
+            },
+            maxExp
+        )
+    );
+    // Imaginary component, same as before.
+    CHECK(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{HMS(0.), HMS(1.5)}}
+            },
+            maxExp-1
+        )
+    );
+    // Overflow of imaginary component.
+    CHECK_FALSE(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{HMS(0.), HMS(1.5)}}
+            },
+            maxExp
+        )
+    );
+    // Large negative value overflows.
+    CHECK_FALSE(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{HMS(0.), lowest}}
+            },
+            1
+        )
+    );
+    // Huge values that underflow are ok, 0. is finite.
+    CHECK(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{max, lowest}}
+            },
+            -2*maxExp
+        )
+    );
+    // Another underflow.
+    CHECK(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {denormMin}
+            },
+            -maxExp
+        )
+    );
+    // Generic.
+    CHECK(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{HMS(1.1), HMS(2.2)}, {HMS(3.3), HMS(4.4)},
+                 {HMS(5.5), HMS(6.6)}, {HMS(7.7), HMS(8.8)}}
+            },
+            4
+        )
+    );
+    CHECK_FALSE(
+        hmeigens::isScalableBy(
+            hmeigens::SquareMatrix{
+                {{HMS(1.1), HMS(2.2)}, {HMS(3.3), HMS(4.4)},
+                 {HMS(5.5), HMS(6.6)}, {HMS(7.7), HMS(8.8)}}
+            },
+            maxExp
+        )
+    );
 }
 
 #undef HMS
