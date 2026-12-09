@@ -673,7 +673,125 @@ TEST_CASE("Eigenvalues solver test: in-place upper triangular transformation is 
     // GIVEN a matrix in upper Hessenberg form
     // WHEN  hmeigens::makeUpperTriangularInPlace acts on it
     // THEN  the matrix is upper triangular within tolerance
-    SKIP("This test will be implemented soon.");
+    //
+    // Tolerance here is 0 ULPs, as the function writes exact 0.s in the columns. The correctness of those zeroes is guaranteed by the tests of hmeigens::detail::applyLeftGivensInPlace and hmeigens::detail::applyRightGivensInPlace.
+    //
+    // Small.
+    hmeigens::SquareMatrix testMatrix1{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
+    };
+    CHECK(hmeigens::isUpperTriangular(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix1,
+            hmeigens::getTolerance(testMatrix1)
+        ),
+        HMS(0.)
+    ));
+    // Large.
+    hmeigens::SquareMatrix testMatrix2{
+        {{HMS(1.), HMS(-1.)}, {HMS(2.), HMS(-.02)}, {HMS(3.), HMS(-.3)},    {HMS(-4.), HMS(.4)},     {HMS(-5.), HMS(5.)},     {HMS(-6.), HMS(.06)},
+         {HMS(4.), HMS(-.4)}, {HMS(5.), HMS(-5.)},  {HMS(16.), HMS(-1.06)}, {HMS(14.), HMS(-1.4)},   {HMS(15.), HMS(-15.)},   {HMS(16.), HMS(-1.06)},
+         {HMS(0.), HMS(0.)},  {HMS(8.), HMS(-.8)},  {HMS(9.), HMS(-9.)},    {HMS(-.07), HMS(7.)},    {HMS(-.8), HMS(8.)},     {HMS(-9.), HMS(9.)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},   {HMS(25.), HMS(-4.06)}, {HMS(13.), HMS(-2.2)},   {HMS(11.), HMS(-11.)},   {HMS(10.), HMS(-.06)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},   {HMS(0.), HMS(0.)},     {HMS(14.4), HMS(-1.44)}, {HMS(15.4), HMS(-15.4)}, {HMS(16.4), HMS(-1.064)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},   {HMS(0.), HMS(0.)},     {HMS(0.), HMS(0.)},      {HMS(15.1), HMS(-15.2)}, {HMS(16.3), HMS(-1.006)}}
+    };
+    CHECK(hmeigens::isUpperTriangular(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix2,
+            hmeigens::getTolerance(testMatrix2)
+        ),
+        HMS(0.)
+    ));
+    // Real with complex eigenvalues.
+    hmeigens::SquareMatrix testMatrix3{
+        {{HMS(0.), HMS(0.)}, {HMS(-1.), HMS(0.)},
+         {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}}
+    };
+    CHECK(hmeigens::isUpperTriangular(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix3,
+            hmeigens::getTolerance(testMatrix3)
+        ),
+        HMS(0.)
+    ));
+    // Cyclic permutation matrices.
+    // These are known cases that fail without the exceptional shift.
+    // Their Wilkinson shift is exactly 0. and they are not altered by the rotations.
+    // Various sizes, odd and even.
+    // Size 3. Real.
+    hmeigens::SquareMatrix testMatrix4{
+        {{HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)},
+         {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}}
+    };
+    CHECK(hmeigens::isUpperTriangular(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix4,
+            hmeigens::getTolerance(testMatrix4)
+        ),
+        HMS(0.)
+    ));
+    // Size 4. Real.
+    hmeigens::SquareMatrix testMatrix5{
+        {{HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)},
+         {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}}
+    };
+    CHECK(hmeigens::isUpperTriangular(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix5,
+            hmeigens::getTolerance(testMatrix5)
+        ),
+        HMS(0.)
+    ));
+    // Size 6. Real.
+    hmeigens::SquareMatrix testMatrix6{
+        {{HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)},
+         {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)}}
+    };
+    CHECK(hmeigens::isUpperTriangular(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix6,
+            hmeigens::getTolerance(testMatrix6)
+        ),
+        HMS(0.)
+    ));
+    // Size 4. Complex. This is testMatrix5*(1.; 2.).
+    hmeigens::SquareMatrix testMatrix7{
+        {{HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(2.)},
+         {HMS(1.), HMS(2.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(1.), HMS(2.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(1.), HMS(2.)}, {HMS(0.), HMS(0.)}}
+    };
+    CHECK(hmeigens::isUpperTriangular(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix7,
+            hmeigens::getTolerance(testMatrix7)
+        ),
+        HMS(0.)
+    ));
+    // Already 0. in the middle of the subdiagonal.
+    hmeigens::SquareMatrix testMatrix8{
+        {{HMS(0.), HMS(0.)}, {HMS(-1.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(1.), HMS(0.)}, {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},  {HMS(2.), HMS(0.)}, {HMS(1.), HMS(0.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},  {HMS(1.), HMS(0.)}, {HMS(2.), HMS(0.)}}
+    };
+    CHECK(hmeigens::isUpperTriangular(
+        hmeigens::makeUpperTriangularInPlace(
+            testMatrix8,
+            hmeigens::getTolerance(testMatrix8)
+        ),
+        HMS(0.)
+    ));
 }
 
 /* ----------------------------- */
