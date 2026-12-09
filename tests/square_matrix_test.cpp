@@ -1192,7 +1192,7 @@ TEST_CASE("Square matrix test: the largest component is correct.", "[square_matr
     //
     // Tests are all exact. No operation is performed on the data.
     //
-    // Value tests on boundaries and various cases are already performed in hmeigens::detail::largestComponent()'s tests, that this function wraps. The tests here just verify that is covers the whole matrix.
+    // Value tests on boundaries and various cases are already performed in hmeigens::detail::largestComponent()'s tests, which this function wraps. The tests here just verify that it covers the whole matrix.
     //
     checkRealULPs(
         hmeigens::SquareMatrix{9}.largestComponent(),
