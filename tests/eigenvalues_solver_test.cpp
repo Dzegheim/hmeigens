@@ -8,7 +8,10 @@
 //      - hmeigens::scaleInPlace;
 //      - hmeigens::scaleByLargestInPlace;
 //      - hmeigens::makeUpperTriangularInPlace;
-//      - hmeigens::makeUpperTriangular.
+//      - hmeigens::makeUpperTriangular;
+//      - hmeigens::findEigenvaluesInPlace.
+// - helper test cases:
+//      - checkComplexSets.
 #include "hmeigens/eigenvalues_solver.hpp"
 #include "hmeigens/predicates.hpp"
 #include "hmeigens/tolerances.hpp"
@@ -20,8 +23,9 @@
 #include <cstdint>       // For std::uint64_t
 #include <vector>
 #include <limits>        // For std::numeric_limits
-#include <cmath>         // For std::nextafter
+#include <cmath>         // For std::nextafter, std::hypot
 #include <stdexcept>     // For std::invalid_argument, std::runtime_error
+#include <algorithm>     // For std::ranges::min_element
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
@@ -87,6 +91,31 @@ static void checkTracesIdentity(const hmeigens::SquareMatrix& toCheck, const hme
                 powersReference[m-1].norm()
             )
         );
+    }
+    return;
+}
+
+// This helper compares two sets of complex numbers to see if they contain the same elements within tolerance.
+// This is needed as the eigenvalues are not guaranteed to come out in any specific order during the triangularization process, so checking for them requires matching the sets element by element.
+static void checkComplexSets(hmeigens::SquareMatrix::Container toCheck, const hmeigens::SquareMatrix::Container& expected, const hmeigens::Scalar tolerance) {
+    REQUIRE(toCheck.size() == expected.size());
+    // Every value in expected is matched to its closest one in toCheck, which is subsequently erased.
+    // If the closest element is not within tolerance, the two sets don't match.
+    // In any case the check continues to see how different the two sets are as a whole.
+    for (const auto& ze : expected) {
+        CAPTURE(ze);
+        const auto closest = std::ranges::min_element(
+            toCheck,
+            // Default check is <.
+            {},
+            // Finds the distance between ze and all elements of toCheck, so that min_element can get the minimum distance.
+            [&ze](const hmeigens::Complex& ztc) {
+                const auto distance = ztc-ze;
+                return std::hypot(distance.real(), distance.imag());
+            }
+        );
+        checkComplexAbs(*closest, ze, tolerance);
+        toCheck.erase(closest);
     }
     return;
 }
@@ -922,11 +951,11 @@ TEST_CASE("Eigenvalues solver test: a failed in-place upper triangular transform
          {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},    {HMS(0.), HMS(0.)},   {HMS(5.), HMS(0.)}}
     };
     auto testMatrix = testMatrixExpected;
-    // A failure will always result in it throwing.
+    // This check fails the test if the function does not throw and skips the checks below, which wouldn't make sense.
     REQUIRE_THROWS_AS(
         hmeigens::makeUpperTriangularInPlace(
             testMatrix,
-            // A tolerance of 0. ensures the reduction will never succeed as the matrix can never deflate.
+            // A tolerance of 0. ensures this reduction will not succeed as the matrix cannot deflate this quickly.
             HMS(0.),
             // A few passes to change it significantly enough.
             3,
@@ -971,6 +1000,335 @@ TEST_CASE("Eigenvalues solver test: the copying upper triangular transformation 
     // Now testMatrix can be changed, and recycling it spares a copy.
     hmeigens::makeUpperTriangularInPlace(testMatrix, tolerance);
     checkMatrixULPs(result, testMatrix, 0);
+}
+
+/* --------------------------------------------- */
+/* ----- hmeigens::findEigenvaluesInPlace ------ */
+/* --------------------------------------------- */
+//
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver returns the correct reference.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN an hmeigens::Eigenvalues
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on it
+    // THEN  the returned reference matches the one of the hmeigens::Eigenvalues it was called on
+    hmeigens::Eigenvalues eigens;
+    hmeigens::SquareMatrix testMatrix{
+        {{HMS(-2.), HMS(3.)},  {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},
+         {HMS(3.), HMS(-1.)},  {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},
+         {HMS(-4.), HMS(-2.)}, {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}}
+    };
+    CHECK(&eigens == &hmeigens::findEigenvaluesInPlace(testMatrix, eigens));
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver throws when stallLimit is invalid and alters its input as documented.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix and an hmeigens::Eigenvalues with non-empty .values and a generic .exponent
+    // WHEN  hmeigens::findEigenvaluesInPlace is called with stallLimit = 0
+    // THEN  it throws std::invalid_argument with the correct message, the matrix is unchanged, eigenvalues.values is empty and eigenvalues.exponent is unchanged
+    const hmeigens::SquareMatrix testMatrixExpected{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},   {HMS(7.), HMS(0.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},  {HMS(1.), HMS(1.)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},    {HMS(0.), HMS(0.)},   {HMS(5.), HMS(0.)}}
+    };
+    auto testMatrix = testMatrixExpected;
+    hmeigens::Eigenvalues eigens;
+    eigens.values = {{HMS(6.), HMS(7.)}, {HMS(4.), HMS(2.)}};
+    eigens.exponent = 100;
+    CHECK_THROWS_MATCHES(
+        hmeigens::findEigenvaluesInPlace(testMatrix, eigens, HMS(1.), 0, 5),
+        std::invalid_argument,
+        Catch::Matchers::MessageMatches(Catch::Matchers::ContainsSubstring("stallLimit cannot be 0."))
+    );
+    // 0 ULPs tolerance. The matrix has no work done on it.
+    checkMatrixULPs(testMatrix, testMatrixExpected, 0);
+    CHECK(eigens.values.empty());
+    CHECK(eigens.exponent == 100);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver leaves already upper triangular matrices untouched.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN an upper triangular matrix
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on it
+    // THEN  the matrix is unchanged
+    //
+    // 0 ULPs tolerance. The matrix is only scaled by powers of 2. (exact).
+    //
+    // Null matrix.
+    const hmeigens::SquareMatrix testMatrixExpected1{3};
+    auto testMatrix1 = testMatrixExpected1;
+    hmeigens::Eigenvalues eigens1;
+    hmeigens::findEigenvaluesInPlace(testMatrix1, eigens1);
+    checkMatrixULPs(testMatrix1, testMatrixExpected1, 0);
+    // 1x1 matrix.
+    const hmeigens::SquareMatrix testMatrixExpected2{{{HMS(6.7), HMS(4.2)}}};
+    auto testMatrix2 = testMatrixExpected2;
+    hmeigens::Eigenvalues eigens2;
+    hmeigens::findEigenvaluesInPlace(testMatrix2, eigens2);
+    checkMatrixULPs(testMatrix2, testMatrixExpected2, 0);
+    // Generic upper triangular matrix.
+    const hmeigens::SquareMatrix testMatrixExpected3{
+        {{HMS(1.), HMS(1.)}, {HMS(2.), HMS(2.)}, {HMS(3.), HMS(3.)},   {HMS(4.), HMS(4.)},
+         {HMS(0.), HMS(0.)}, {HMS(6.), HMS(6.)}, {HMS(7.), HMS(7.)},   {HMS(8.), HMS(8.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(11.), HMS(11.)}, {HMS(12.), HMS(12.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},   {HMS(16.), HMS(16.)}}
+    };
+    auto testMatrix3 = testMatrixExpected3;
+    hmeigens::Eigenvalues eigens3;
+    hmeigens::findEigenvaluesInPlace(testMatrix3, eigens3);
+    checkMatrixULPs(testMatrix3, testMatrixExpected3, 0);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver takes the diagonal exactly as the eigenvalues for an already upper triangular matrix.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN an upper triangular matrix
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on it
+    // THEN  the values are exactly its diagonal, in order, and the exponent is 0
+    //
+    // 0 ULPs tolerance. The matrix is only scaled by powers of 2. (exact) and the diagonal is never changed.
+    //
+    // Null matrix.
+    hmeigens::SquareMatrix testMatrix1{3};
+    hmeigens::Eigenvalues eigens1;
+    hmeigens::findEigenvaluesInPlace(testMatrix1, eigens1);
+    REQUIRE(eigens1.values.size() == 3);
+    for (std::size_t i = 0; i < eigens1.values.size(); ++i) {
+        CAPTURE(i);
+        checkComplexULPs(eigens1.values[i], hmeigens::Complex{}, 0);
+    }
+    CHECK(eigens1.exponent == 0);
+    // 1x1 matrix.
+    hmeigens::SquareMatrix testMatrix2{{{HMS(6.7), HMS(4.2)}}};
+    const hmeigens::SquareMatrix::Container testValuesExpected2{{HMS(6.7), HMS(4.2)}};
+    hmeigens::Eigenvalues eigens2;
+    hmeigens::findEigenvaluesInPlace(testMatrix2, eigens2);
+    REQUIRE(eigens2.values.size() == testValuesExpected2.size());
+    checkComplexULPs(eigens2.values[0], testValuesExpected2[0], 0);
+    CHECK(eigens2.exponent == 0);
+    // Generic upper triangular matrix.
+    hmeigens::SquareMatrix testMatrix3{
+        {{HMS(1.), HMS(1.)}, {HMS(2.), HMS(2.)}, {HMS(3.), HMS(3.)},   {HMS(4.), HMS(4.)},
+         {HMS(0.), HMS(0.)}, {HMS(6.), HMS(6.)}, {HMS(7.), HMS(7.)},   {HMS(8.), HMS(8.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(11.), HMS(11.)}, {HMS(12.), HMS(12.)},
+         {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)}, {HMS(0.), HMS(0.)},   {HMS(16.), HMS(16.)}}
+    };
+    const hmeigens::SquareMatrix::Container testValuesExpected3{{HMS(1.), HMS(1.)}, {HMS(6.), HMS(6.)}, {HMS(11.), HMS(11.)}, {HMS(16.), HMS(16.)}};
+    hmeigens::Eigenvalues eigens3;
+    hmeigens::findEigenvaluesInPlace(testMatrix3, eigens3);
+    REQUIRE(eigens3.values.size() == testValuesExpected3.size());
+    for (std::size_t i = 0; i < eigens3.values.size(); ++i) {
+        CAPTURE(i);
+        checkComplexULPs(eigens3.values[i], testValuesExpected3[i], 0);
+    }
+    CHECK(eigens3.exponent == 0);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver discards the contents of the hmeigens::Eigenvalues given as input.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN an hmeigens::Eigenvalues with non-empty .values and a generic .exponent
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on it with a generic matrix that can be unscaled after the triangularization
+    // THEN  .values has as many elements as the size of the matrix and the exponent is 0
+    hmeigens::SquareMatrix testMatrix{
+        {{HMS(1.), HMS(1.)},   {HMS(2.), HMS(2.)},   {HMS(3.), HMS(3.)},   {HMS(4.), HMS(4.)},
+         {HMS(5.), HMS(5.)},   {HMS(6.), HMS(6.)},   {HMS(7.), HMS(7.)},   {HMS(8.), HMS(8.)},
+         {HMS(9.), HMS(9.)},   {HMS(10.), HMS(10.)}, {HMS(11.), HMS(11.)}, {HMS(12.), HMS(12.)},
+         {HMS(13.), HMS(13.)}, {HMS(14.), HMS(14.)}, {HMS(15.), HMS(15.)}, {HMS(16.), HMS(16.)}}
+    };
+    hmeigens::Eigenvalues eigens;
+    eigens.values = {{HMS(6.), HMS(7.)}, {HMS(-4.), HMS(-2.)}};
+    eigens.exponent = 7000;
+    hmeigens::findEigenvaluesInPlace(testMatrix, eigens);
+    CHECK(eigens.values.size() == testMatrix.size());
+    CHECK(eigens.exponent == 0);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver treats a negative tolerance factor as its absolute value.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on it with two equal and opposite tolerance factors
+    // THEN  the returned values and the produced matrices are identical
+    //
+    // 0 ULPs tolerance. The same operations are performed on both copies.
+    //
+    hmeigens::SquareMatrix testMatrix1{
+        {{HMS(1.), HMS(1.)},   {HMS(2.), HMS(2.)},   {HMS(3.), HMS(3.)},   {HMS(4.), HMS(4.)},
+         {HMS(5.), HMS(5.)},   {HMS(6.), HMS(6.)},   {HMS(7.), HMS(7.)},   {HMS(8.), HMS(8.)},
+         {HMS(9.), HMS(9.)},   {HMS(10.), HMS(10.)}, {HMS(11.), HMS(11.)}, {HMS(12.), HMS(12.)},
+         {HMS(13.), HMS(13.)}, {HMS(14.), HMS(14.)}, {HMS(15.), HMS(15.)}, {HMS(16.), HMS(16.)}}
+    };
+    auto testMatrix2 = testMatrix1;
+    hmeigens::Eigenvalues eigens1;
+    hmeigens::Eigenvalues eigens2;
+    hmeigens::findEigenvaluesInPlace(testMatrix1, eigens1, HMS(.67));
+    hmeigens::findEigenvaluesInPlace(testMatrix2, eigens2, HMS(-.67));
+    REQUIRE(eigens1.values.size() == eigens2.values.size());
+    // Identical also means same order.
+    for (std::size_t i = 0; i < eigens1.values.size(); ++i) {
+        CAPTURE(i);
+        checkComplexULPs(eigens2.values[i], eigens1.values[i], 0);
+    }
+    checkMatrixULPs(testMatrix2, testMatrix1, 0);
+}
+
+TEST_CASE("Eigenvalues solver test: the eigenvalues found are correct.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    SKIP("This case will be implemented soon.");
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver throws when it fails to triangularize and alters its input as documented.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix that can be unscaled and an hmeigens::Eigenvalues with non-empty .values and a generic .exponent
+    // WHEN  hmeigens::findEigenvaluesInPlace fails to triangularize the matrix within attemptsLimit
+    // THEN  it throws std::runtime_error with the correct message, eigenvalues.values is empty and eigenvalues.exponent is 0
+    hmeigens::SquareMatrix testMatrix{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},   {HMS(7.), HMS(0.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},  {HMS(1.), HMS(1.)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},    {HMS(0.), HMS(0.)},   {HMS(5.), HMS(0.)}}
+    };
+    hmeigens::Eigenvalues eigens;
+    eigens.values = {{HMS(6.), HMS(7.)}, {HMS(-4.), HMS(-2.)}};
+    eigens.exponent = 100;
+    CHECK_THROWS_MATCHES(
+        hmeigens::findEigenvaluesInPlace(
+            testMatrix,
+            eigens,
+            // A tolerance of 0. ensures this reduction will not succeed as the matrix cannot deflate this quickly.
+            HMS(0.),
+            3,
+            0
+        ),
+        std::runtime_error,
+        Catch::Matchers::MessageMatches(Catch::Matchers::ContainsSubstring("Number of eigenvalues found: 1."))
+    );
+    CHECK(eigens.values.empty());
+    CHECK(eigens.exponent == 0);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver leaves the matrix similar to the input on a failed triangularization.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::findEigenvaluesInPlace fails to triangularize it within attemptsLimit
+    // THEN  the matrix is left similar to the input
+    const hmeigens::SquareMatrix testMatrixExpected{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},   {HMS(7.), HMS(0.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},  {HMS(1.), HMS(1.)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},    {HMS(0.), HMS(0.)},   {HMS(5.), HMS(0.)}}
+    };
+    auto testMatrix = testMatrixExpected;
+    hmeigens::Eigenvalues eigens;
+    // This check fails the test if the function does not throw and skips the checks below, which wouldn't make sense.
+    REQUIRE_THROWS_AS(
+        hmeigens::findEigenvaluesInPlace(
+            testMatrix,
+            eigens,
+            // A tolerance of 0. ensures this reduction will not succeed as the matrix cannot deflate this quickly.
+            HMS(0.),
+            // A few passes to change it significantly enough.
+            3,
+            0
+        ),
+        std::runtime_error
+    );
+    checkRealAbs(
+        testMatrix.norm(),
+        testMatrixExpected.norm(),
+        hmeigens::normPreservationTolerance(testMatrixExpected)
+    );
+    checkTracesIdentity(testMatrix, testMatrixExpected);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver keeps the exponent on a failed triangularization when the matrix cannot be scaled back.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix that cannot be unscaled
+    // WHEN  hmeigens::findEigenvaluesInPlace fails to triangularize it within attemptsLimit
+    // THEN  the matrix is finite and eigenvalues.exponent is not 0
+    hmeigens::SquareMatrix testMatrix{
+        {{HMS(0.), HMS(0.)},            {HMS(.6)*max, HMS(.8)*max},
+         {HMS(.6)*max, -(HMS(.8)*max)}, {HMS(0.), HMS(0.)}}
+    };
+    hmeigens::Eigenvalues eigens;
+    // This check fails the test if the function does not throw and skips the checks below, which wouldn't make sense.
+    REQUIRE_THROWS_AS(
+        hmeigens::findEigenvaluesInPlace(
+            testMatrix,
+            eigens,
+            // A tolerance of 0. ensures this reduction will not succeed as the matrix cannot deflate this quickly.
+            HMS(0.),
+            // A single pass to transform it into a matrix that cannot be scaled back.
+            1,
+            0
+        ),
+        std::runtime_error
+    );
+    CHECK(eigens.exponent == maxExp);
+    CHECK(hmeigens::isFinite(testMatrix));
+}
+
+/* --------------------------------------------- */
+/* ------------- Helper test cases ------------- */
+/* --------------------------------------------- */
+//
+/* --------------------------------------------- */
+/* -------------- checkComplexSets ------------- */
+/* --------------------------------------------- */
+//
+// This helper is elaborate enough to warrant some testing.
+// For now it's here, as it's only ever used in this file.
+// If needed later, these can be moved wherever.
+//
+TEST_CASE("Eigenvalues solver helper test: sets of complex numbers with the same elements match regardless of order.", "[eigenvalues_solver][helper][checkComplexSets]") {
+    // GIVEN two sets of complex numbers with the same elements
+    // WHEN  checkComplexSets compares them
+    // THEN  they match within tolerance no matter the order of the elements
+    //
+    // The tolerance is not a value that is enforced in this test, but an arbitrary parameter.
+    const hmeigens::Scalar tolerance = HMS(.1);
+    // Same order.
+    const hmeigens::SquareMatrix::Container testSet1{{HMS(1.), HMS(1.)}, {HMS(2.), HMS(0.)}, {HMS(0.), HMS(-3.)}};
+    const hmeigens::SquareMatrix::Container testSetExpected1{{HMS(1.), HMS(1.)}, {HMS(2.), HMS(0.)}, {HMS(0.), HMS(-3.)}};
+    checkComplexSets(testSet1, testSetExpected1, tolerance);
+    // Different order.
+    const hmeigens::SquareMatrix::Container testSet2{{HMS(0.), HMS(-3.)}, {HMS(1.), HMS(1.)}, {HMS(2.), HMS(0.)}};
+    const hmeigens::SquareMatrix::Container testSetExpected2{{HMS(1.), HMS(1.)}, {HMS(2.), HMS(0.)}, {HMS(0.), HMS(-3.)}};
+    checkComplexSets(testSet2, testSetExpected2, tolerance);
+    // Different order, with repeated elements.
+    const hmeigens::SquareMatrix::Container testSet3{{HMS(6.7), HMS(6.7)}, {HMS(4.2), HMS(4.2)}, {HMS(6.7), HMS(6.7)}};
+    const hmeigens::SquareMatrix::Container testSetExpected3{{HMS(6.7), HMS(6.7)}, {HMS(6.7), HMS(6.7)}, {HMS(4.2), HMS(4.2)}};
+    checkComplexSets(testSet3, testSetExpected3, tolerance);
+    // Different but still within tolerance of each other.
+    const hmeigens::SquareMatrix::Container testSet4{{HMS(1.05), HMS(.95)}, {HMS(1.95), HMS(.05)}, {HMS(-.05), HMS(-3.05)}};
+    const hmeigens::SquareMatrix::Container testSetExpected4{{HMS(1.), HMS(1.)}, {HMS(2.), HMS(0.)}, {HMS(0.), HMS(-3.)}};
+    checkComplexSets(testSet4, testSetExpected4, tolerance);
+}
+
+/* ----------------------------- */
+/* --------- IMPORTANT --------- */
+/* ----------------------------- */
+//
+// The checks below MUST fail. They are tagged as [!shouldfail], so Catch2 reports them as passing if they fail.
+// In these cases there can only be one comparison per test. Catch2 reports a case as failing if even a single comparison fails, so if another one passed when it shouldn't, it wouldn't be reported correctly.
+//
+TEST_CASE("Eigenvalues solver helper test: sets with a single element outside tolerance do not match.", "[eigenvalues_solver][helper][checkComplexSets][!shouldfail]") {
+    // GIVEN two sets of complex numbers with the same elements within tolerance except for one
+    // WHEN  checkComplexSets compares them
+    // THEN  they do not match
+    //
+    const hmeigens::SquareMatrix::Container testSet{{HMS(6.), HMS(7.)}, {HMS(4.), HMS(2.)}, {HMS(1.), HMS(1.)}};
+    const hmeigens::SquareMatrix::Container testSetExpected{{HMS(6.), HMS(7.)}, {HMS(4.), HMS(2.)}, {HMS(100.), HMS(1.)}};
+    checkComplexSets(testSet, testSetExpected, HMS(1.));
+}
+
+TEST_CASE("Eigenvalues solver helper test: sets with the same elements but repeated a different number of times do not match.", "[eigenvalues_solver][helper][checkComplexSets][!shouldfail]") {
+    // GIVEN two sets of complex numbers with the same elements but repeated a different number of times
+    // WHEN  checkComplexSets compares them
+    // THEN  they do not match
+    //
+    // This case is fundamental for sets of eigenvalues with different multiplicities.
+    //
+    const hmeigens::SquareMatrix::Container testSet{{HMS(1.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(2.), HMS(0.)}};
+    const hmeigens::SquareMatrix::Container testSetExpected{{HMS(1.), HMS(0.)}, {HMS(2.), HMS(0.)}, {HMS(2.), HMS(0.)}};
+    checkComplexSets(testSet, testSetExpected, HMS(.1));
+}
+
+TEST_CASE("Eigenvalues solver helper test: sets with different sizes do not match.", "[eigenvalues_solver][helper][checkComplexSets][!shouldfail]") {
+    // GIVEN two sets of complex numbers with different sizes
+    // WHEN  checkComplexSets compares them
+    // THEN  they do not match
+    const hmeigens::SquareMatrix::Container testSet{{HMS(1.), HMS(1.)}, {HMS(2.), HMS(2.)}};
+    const hmeigens::SquareMatrix::Container testSetExpected{{HMS(1.), HMS(1.)}, {HMS(2.), HMS(2.)}, {HMS(3.), HMS(3.)}};
+    checkComplexSets(testSet, testSetExpected, HMS(.1));
 }
 
 #undef HMS

@@ -6,10 +6,12 @@
 //     - makeUpperHessenbergInPlace(SquareMatrix&);
 //     - makeUpperHessenberg(SquareMatrix);
 //     - makeUpperTriangularInPlace(SquareMatrix&, const Scalar, const std::uint64_t, const std::uint64_t);
-//     - makeUpperTriangular(SquareMatrix, const Scalar, const std::uint64_t, const std::uint64_t).
+//     - makeUpperTriangular(SquareMatrix, const Scalar, const std::uint64_t, const std::uint64_t);
+//     - findEigenvaluesInPlace(SquareMatrix&, Eigenvalues&, const Scalar, const std::uint64_t, const std::uint64_t).
 #include "hmeigens/eigenvalues_solver.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/scalar.hpp"
+#include "hmeigens/predicates.hpp"
 #include "hmeigens/detail/algebra_helpers.hpp"
 #include "hmeigens/detail/householder.hpp"
 #include "hmeigens/detail/qrgivens.hpp"
@@ -18,7 +20,7 @@
 #include <span>
 #include <cstddef>        // For std::size_t
 #include <cstdint>        // For std::uint64_t
-#include <cmath>          // For std::ilogb, std::hypot
+#include <cmath>          // For std::ilogb, std::hypot, std::abs
 #include <stdexcept>      // For std::invalid_argument, std::runtime_error
 #include <format>
 
@@ -158,4 +160,42 @@ hmeigens::SquareMatrix hmeigens::makeUpperTriangular(hmeigens::SquareMatrix matr
     // These lines are split to allow for the parameter to be returned by name, so the compiler can move it rather than copying it again.
     hmeigens::makeUpperTriangularInPlace(matrix, tolerance, stallLimit, attemptsLimit);
     return matrix;
+}
+
+// Defaults: toleranceFactor = 1., stallLimit = 10, attemptsLimit = 5.
+hmeigens::Eigenvalues& hmeigens::findEigenvaluesInPlace(hmeigens::SquareMatrix& matrix, hmeigens::Eigenvalues& eigenvalues, const hmeigens::Scalar toleranceFactor, const std::uint64_t stallLimit, const std::uint64_t attemptsLimit) {
+    // Empty the container so it is in a known state. If the function throws, it is left empty. If it succeeds, it contains the diagonal.
+    eigenvalues.values = {};
+    // The triangularization cannot accept 0 as a parameter. Checking here means the matrix will not be touched if an invalid value is passed.
+    if (stallLimit == 0) {
+        throw std::invalid_argument{"The variable stallLimit cannot be 0."};
+    }
+    eigenvalues.exponent = hmeigens::scaleByLargestInPlace(matrix);
+    try {
+        // Tolerance here must be 0. as the triangularization function expects exact 0. in the entries in which hmeigens::makeUpperHessenbergInPlace writes.
+        if (not hmeigens::isUpperHessenberg(matrix, hmeigens::Scalar{})) {
+            hmeigens::makeUpperHessenbergInPlace(matrix);
+        }
+        // Tolerance is 0. so that the triangularization is only skipped for already exactly triangular matrices, in which case the diagonal already has the exact eigenvalues.
+        if (not hmeigens::isUpperTriangular(matrix, hmeigens::Scalar{})) {
+            const auto tolerance = std::abs(toleranceFactor)*hmeigens::getTolerance(matrix);
+            hmeigens::makeUpperTriangularInPlace(matrix, tolerance, stallLimit, attemptsLimit);
+        }
+    }
+    // This function does not handle exceptions, it just cleans up and re-throws.
+    catch (...) {
+        // The triangularization could have produced values that overflow when scaled back. If the scaling is safe, the matrix is restored to its original order of magnitude, otherwise the exponent is stored on the side.
+        if (hmeigens::isScalableBy(matrix, eigenvalues.exponent)) {
+            hmeigens::scaleInPlace(matrix, eigenvalues.exponent);
+            eigenvalues.exponent = 0;
+        }
+        throw;
+    }
+    // See comment just above for the scaling.
+    if (hmeigens::isScalableBy(matrix, eigenvalues.exponent)) {
+        hmeigens::scaleInPlace(matrix, eigenvalues.exponent);
+        eigenvalues.exponent = 0;
+    }
+    eigenvalues.values = matrix.diagonal();
+    return eigenvalues;
 }

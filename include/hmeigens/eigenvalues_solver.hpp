@@ -6,7 +6,9 @@
 //     - makeUpperHessenbergInPlace(SquareMatrix&);
 //     - makeUpperHessenberg(SquareMatrix);
 //     - makeUpperTriangularInPlace(SquareMatrix&, const Scalar, const std::uint64_t, const std::uint64_t);
-//     - makeUpperTriangular(SquareMatrix, const Scalar, const std::uint64_t, const std::uint64_t).
+//     - makeUpperTriangular(SquareMatrix, const Scalar, const std::uint64_t, const std::uint64_t);
+//     - Eigenvalues;
+//     - findEigenvaluesInPlace(SquareMatrix&, Eigenvalues&, const Scalar, const std::uint64_t, const std::uint64_t).
 #ifndef HMEIGENS_EIGENVALUES_SOLVER_HPP
 #define HMEIGENS_EIGENVALUES_SOLVER_HPP
 
@@ -157,6 +159,38 @@ namespace hmeigens {
     /// @sa hmeigens::makeUpperHessenbergInPlace
     /// @sa hmeigens::makeUpperTriangularInPlace
     [[nodiscard]] SquareMatrix makeUpperTriangular(SquareMatrix matrix, const Scalar tolerance, const std::uint64_t stallLimit = 10, const std::uint64_t attemptsLimit = 5);
+
+    /// @brief The eigenvalues of a matrix, stored as values \f(\tilde{\lambda}_1, \dots, \tilde{\lambda}_n\f) and an exponent \f(m\f), so that the true eigenvalues of the matrix are \f(\tilde{\lambda}_1\cdot2^m, \dots, \tilde{\lambda}_n\cdot2^m\f).
+    ///
+    /// Since values could overflow during the search process, the matrices are scaled by a power of \f(2\f) so that the largest real or imaginary part of their elements is between \f(1\f) and \f(2\f). See `hmeigens::scaleByLargestInPlace` for more details.
+    /// @sa hmeigens::scaleByLargestInPlace
+    /// @sa hmeigens::findEigenvaluesInPlace
+    struct Eigenvalues {
+        /// The eigenvalues \f(\tilde{\lambda}_1, \dots, \tilde{\lambda}_n\f).
+        SquareMatrix::Container values;
+        /// The exponent \f(m\f). It is \f(0\f) unless scaling the matrix back would overflow. See `hmeigens::findEigenvaluesInPlace` for more details.
+        int exponent{};
+    };
+
+    /// @brief Transforms the input matrix into upper triangular form and writes its eigenvalues in `eigenvalues`.
+    /// @param matrix The matrix to triangularize.
+    /// @param eigenvalues An `hmeigens::Eigenvalues`. Its previous content, if any, is discarded.
+    /// @param toleranceFactor Multiplicative factor for the tolerance, i.e. the value under which a number is considered `0.` with respect to the matrix. The function computes it with `hmeigens::getTolerance` after scaling the matrix down. This factor multiplies it if a different value is needed. If a negative value is passed, its absolute value is taken instead. Defaulted to `1.`.
+    /// @param stallLimit The number of iterations the Wilkinson shift is applied before an exceptional shift. Defaulted to `10`. Described more in detail in `hmeigens::makeUpperTriangularInPlace`.
+    /// @param attemptsLimit The number of exceptional shifts that are attempted per eigenvalue before giving up. Defaulted to `5`. Described more in detail in `hmeigens::makeUpperTriangularInPlace`.
+    /// @return A reference to `eigenvalues` where `eigenvalues.values` multiplied by \f(2\f) raised to `eigenvalues.exponent` are the eigenvalues of the matrix. Unless one or more elements of `matrix` would overflow when scaled back after the triangularization, the exponent will be `0`.
+    /// @throws std::invalid_argument if `stallLimit == 0`, as this causes an infinite loop. In this case `eigenvalues.values` is empty, and `eigenvalues.exponent` is unchanged from the input value.
+    /// @throws std::runtime_error if the reduction still fails after `attemptsLimit` exceptional shifts. In this case `eigenvalues.values` is empty, and `eigenvalues.exponent` is in the same state as if the function returned correctly.
+    /// @warning If the triangularization fails, the matrix is left in the state it is in after the last shift is undone, therefore similarity to the input is preserved.
+    /// @warning To avoid overflow issues the function works on a scaled matrix so that its largest real or imaginary part's absolute value is about `1.` (see `hmeigens::scaleByLargestInPlace`). Whether the triangularization succeeds or not, the function will attempt to scale the matrix back, but there is a possibility the new matrix could overflow. In this case the returned value has the member `eigenvalues.exponent` not equal to `0`, and the eigenvalues need to be rescaled by `std::scalbn()` or equivalent method.
+    /// @note The values of `stallLimit` and `attemptsLimit` should be small numbers. Increasing them too much gives increasingly diminishing returns. Described more in detail in `hmeigens::makeUpperTriangularInPlace`.
+    /// @note The value of `toleranceFactor` should neither be `0.` nor too large, as it could either be too stringent to ever deflate the matrix, or so large that almost anything is considered `0.` relative to the matrix, thus giving inaccurate results.
+    /// @pre `matrix` must be finite as per `hmeigens::isFinite()`.
+    /// @pre `toleranceFactor` must be finite as per `std::isfinite()`.
+    /// @sa hmeigens::makeUpperHessenbergInPlace
+    /// @sa hmeigens::makeUpperTriangularInPlace
+    /// @sa hmeigens::scaleByLargestInPlace
+    Eigenvalues& findEigenvaluesInPlace(SquareMatrix& matrix, Eigenvalues& eigenvalues, const Scalar toleranceFactor = HMEIGENS_MAKE_SCALAR(1.), const std::uint64_t stallLimit = 10, const std::uint64_t attemptsLimit = 5);
 
 }
 
