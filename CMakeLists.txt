@@ -80,6 +80,7 @@ set(HMEIGENS_SOURCES
     detail/householder.cpp
     eigenvalues_solver.cpp
     detail/qrgivens.cpp
+    detail/matrix_io_helpers.cpp
 )
 list(TRANSFORM HMEIGENS_SOURCES PREPEND src/hmeigens/)
 

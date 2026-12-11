@@ -18,6 +18,7 @@ set(HMEIGENS_TEST_SOURCES
     detail/householder_test.cpp
     eigenvalues_solver_test.cpp
     detail/qrgivens_test.cpp
+    detail/matrix_io_helpers_test.cpp
     )
 
 add_executable(${PROJECT_NAME_LOWER}_tests ${HMEIGENS_TEST_SOURCES})
