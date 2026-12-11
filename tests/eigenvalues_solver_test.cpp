@@ -23,7 +23,7 @@
 #include <cstdint>       // For std::uint64_t
 #include <vector>
 #include <limits>        // For std::numeric_limits
-#include <cmath>         // For std::nextafter, std::hypot
+#include <cmath>         // For std::nextafter, std::hypot, std::scalbn
 #include <stdexcept>     // For std::invalid_argument, std::runtime_error
 #include <algorithm>     // For std::ranges::min_element
 
@@ -1164,8 +1164,221 @@ TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver treats a nega
     checkMatrixULPs(testMatrix2, testMatrix1, 0);
 }
 
-TEST_CASE("Eigenvalues solver test: the eigenvalues found are correct.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
-    SKIP("This case will be implemented soon.");
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver transforms the matrix into an upper triangular matrix.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on it
+    // THEN  the matrix is transformed into an upper triangular one
+    //
+    // The tolerance is 0. on the check as hmeigens::makeUpperTriangularInPlace writes exact 0.s when a column is deflated. This loses no precision, as documented in its tests.
+    //
+    // Upper Hessenberg matrix.
+    hmeigens::SquareMatrix testMatrix1{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},   {HMS(7.), HMS(0.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},  {HMS(1.), HMS(1.)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},    {HMS(0.), HMS(0.)},   {HMS(5.), HMS(0.)}}
+    };
+    hmeigens::Eigenvalues eigens1;
+    hmeigens::findEigenvaluesInPlace(testMatrix1, eigens1);
+    CHECK(hmeigens::isUpperTriangular(testMatrix1, HMS(0.)));
+    // Generic matrix.
+    hmeigens::SquareMatrix testMatrix2{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},   {HMS(7.), HMS(0.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},  {HMS(1.), HMS(1.)},
+         {HMS(1.), HMS(1.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}, {HMS(-1.), HMS(2.)},
+         {HMS(-3.), HMS(.5)}, {HMS(2.), HMS(0.)},    {HMS(0.), HMS(1.)},   {HMS(5.), HMS(0.)}}
+    };
+    hmeigens::Eigenvalues eigens2;
+    hmeigens::findEigenvaluesInPlace(testMatrix2, eigens2);
+    CHECK(hmeigens::isUpperTriangular(testMatrix2, HMS(0.)));
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver correctly fills eigenvalues.values with the diagonal.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix and an hmeigens::Eigenvalues
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on them
+    // THEN  after the triangularization the correct values are put into eigenvalues.values
+    hmeigens::SquareMatrix testMatrix1{
+        {{HMS(-2.), HMS(3.)}, {HMS(.25), HMS(-.5)},  {HMS(4.), HMS(1.)},   {HMS(7.), HMS(0.)},
+         {HMS(3.), HMS(-1.)}, {HMS(-.375), HMS(2.)}, {HMS(.5), HMS(.75)},  {HMS(1.), HMS(1.)},
+         {HMS(0.), HMS(0.)},  {HMS(.875), HMS(1.)},  {HMS(2.), HMS(-.25)}, {HMS(-1.), HMS(2.)},
+         {HMS(0.), HMS(0.)},  {HMS(0.), HMS(0.)},    {HMS(0.), HMS(0.)},   {HMS(5.), HMS(0.)}}
+    };
+    hmeigens::Eigenvalues eigens1;
+    hmeigens::findEigenvaluesInPlace(testMatrix1, eigens1);
+    REQUIRE(eigens1.values.size() == testMatrix1.size());
+    for (std::size_t i = 0; i < eigens1.values.size(); ++i) {
+        CAPTURE(i);
+        checkComplexULPs(eigens1.values[i], testMatrix1(i, i), 0);
+    }
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver finds correct eigenvalues for normal matrices within tolerance.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN normal matrices with known eigenvalues
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on them
+    // THEN  the values match the known eigenvalues within tolerance (order-independent), and the exponent is 0
+    //
+    // Since this test checks the eigenvalues directly, it only makes sense on matrices that the theory grants can be checked this way.
+    // Normal matrices, i.e. matrices that commute with their adjoint, have a cool theorem called Bauer-Fike theorem, quoted by Golub & Van Loan in the book used as a major reference for this project, that says that these matrices are well behaved.
+    // The details here are not important, what matters is that these matrices can be checked using hmeigens::getTolerance as a bound for the error, while generics cannot, as the algorithm cannot give a bound on the error on the eigenvalues of a generic matrix. I know, it's sad, but I'm not the first one to have this problem, and I won't be the last.
+    // All matrices below are normal, and this property as well as their eigenvalues have been verified on WolframAlpha.
+    //
+    // Upper Hessenberg matrix.
+    // Here the eigenvalues are 1 and 4.
+    hmeigens::SquareMatrix testMatrix1{
+        {{HMS(2.), HMS(0.)}, {HMS(1.), HMS(-1.)},
+         {HMS(1.), HMS(1.)}, {HMS(3.), HMS(0.)}}
+    };
+    const auto tolerance1 = hmeigens::getTolerance(testMatrix1);
+    const hmeigens::SquareMatrix::Container testValuesExpected1{{HMS(1.), HMS(0.)}, {HMS(4.), HMS(0.)}};
+    hmeigens::Eigenvalues eigens1;
+    hmeigens::findEigenvaluesInPlace(testMatrix1, eigens1);
+    checkComplexSets(eigens1.values, testValuesExpected1, tolerance1);
+    CHECK(eigens1.exponent == 0);
+    // Circulant matrix (https://en.wikipedia.org/wiki/Circulant_matrix) with real elements.
+    // For a size 4 circulant whose first row is (a, b, c, d) the eigenvalues are a+b*w+c*w^2+d*w^3, where for each eigenvalue w is respectively 1, i, -1, -i .
+    // Here the eigenvalues are 10, -2-2i, -2, and -2+2i.
+    hmeigens::SquareMatrix testMatrix2{
+        {{HMS(1.), HMS(0.)}, {HMS(2.), HMS(0.)}, {HMS(3.), HMS(0.)}, {HMS(4.), HMS(0.)},
+         {HMS(4.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(2.), HMS(0.)}, {HMS(3.), HMS(0.)},
+         {HMS(3.), HMS(0.)}, {HMS(4.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(2.), HMS(0.)},
+         {HMS(2.), HMS(0.)}, {HMS(3.), HMS(0.)}, {HMS(4.), HMS(0.)}, {HMS(1.), HMS(0.)}}
+    };
+    const auto tolerance2 = hmeigens::getTolerance(testMatrix2);
+    const hmeigens::SquareMatrix::Container testValuesExpected2{{HMS(10.), HMS(0.)}, {HMS(-2.), HMS(-2.)}, {HMS(-2.), HMS(0.)}, {HMS(-2.), HMS(2.)}};
+    hmeigens::Eigenvalues eigens2;
+    hmeigens::findEigenvaluesInPlace(testMatrix2, eigens2);
+    checkComplexSets(eigens2.values, testValuesExpected2, tolerance2);
+    CHECK(eigens2.exponent == 0);
+    // Circulant matrix with complex elements.
+    // Same construction as above.
+    // Here the eigenvalues are 7/2, 1+7/2i, -3/2, and -1+1/2i.
+    hmeigens::SquareMatrix testMatrix3{
+        {{HMS(1.), HMS(1.)},  {HMS(2.), HMS(0.)},  {HMS(0.), HMS(-1.)}, {HMS(.5), HMS(0.)},
+         {HMS(.5), HMS(0.)},  {HMS(1.), HMS(1.)},  {HMS(2.), HMS(0.)},  {HMS(0.), HMS(-1.)},
+         {HMS(0.), HMS(-1.)}, {HMS(.5), HMS(0.)},  {HMS(1.), HMS(1.)},  {HMS(2.), HMS(0.)},
+         {HMS(2.), HMS(0.)},  {HMS(0.), HMS(-1.)}, {HMS(.5), HMS(0.)},  {HMS(1.), HMS(1.)}}
+    };
+    const auto tolerance3 = hmeigens::getTolerance(testMatrix3);
+    const hmeigens::SquareMatrix::Container testValuesExpected3{{HMS(3.5), HMS(0.)}, {HMS(1.), HMS(3.5)}, {HMS(-1.5), HMS(0.)}, {HMS(1.), HMS(.5)}};
+    hmeigens::Eigenvalues eigens3;
+    hmeigens::findEigenvaluesInPlace(testMatrix3, eigens3);
+    checkComplexSets(eigens3.values, testValuesExpected3, tolerance3);
+    CHECK(eigens3.exponent == 0);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver works independently of scale.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix and two scaled versions of it, one upscaled and one downscaled by 2. raised to a large exponent
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on them
+    // THEN  the three sets of eigenvalues are the same up to the scaling factor
+    //
+    // This test verifies that the matrix is scaled, and that its tolerance is computed on the correct matrix. The work after the scaling is done on 3 identical matrices, so they must give identical eigenvalues up to the scaling.
+    // Note that this holds as long as nothing becomes subnormal, as scaling those by powers of 2. is not exact.
+    const hmeigens::SquareMatrix testMatrixReference{
+        {{HMS(1.), HMS(-1.)},  {HMS(21.), HMS(-21.)},  {HMS(121.), HMS(-121.)},
+         {HMS(41.), HMS(12.)}, {HMS(12.), HMS(141.)},  {HMS(17.), HMS(-1.3)},
+         {HMS(1.), HMS(1.)},   {HMS(1.42), HMS(1.67)}, {HMS(19.), HMS(1.3)}}
+    };
+    auto testMatrix1 = testMatrixReference;
+    hmeigens::Eigenvalues eigens1;
+    hmeigens::findEigenvaluesInPlace(testMatrix1, eigens1);
+    // Huge upscale. The largest component is 141.<2.^8 so the matrix is still finite.
+    const int exponent2 = maxExp-8;
+    auto testMatrix2 = testMatrixReference;
+    hmeigens::scaleInPlace(testMatrix2, exponent2);
+    hmeigens::Eigenvalues eigens2;
+    hmeigens::findEigenvaluesInPlace(testMatrix2, eigens2);
+    CHECK(eigens2.exponent == 0);
+    REQUIRE(eigens1.values.size() == eigens2.values.size());
+    for (std::size_t i = 0; i < eigens2.values.size(); ++i) {
+        CAPTURE(i);
+        checkComplexULPs(
+            hmeigens::Complex{
+                std::scalbn(eigens2.values[i].real(), -exponent2),
+                std::scalbn(eigens2.values[i].imag(), -exponent2)
+            },
+            eigens1.values[i],
+            0
+        );
+    }
+    // Huge downscale (still above the subnormals). Here the 8 is large enough to prevent the values from becoming submormal.
+    const int exponent3 = minExpNorm+8;
+    auto testMatrix3 = testMatrixReference;
+    hmeigens::scaleInPlace(testMatrix3, exponent3);
+    hmeigens::Eigenvalues eigens3;
+    hmeigens::findEigenvaluesInPlace(testMatrix3, eigens3);
+    CHECK(eigens3.exponent == 0);
+    REQUIRE(eigens1.values.size() == eigens3.values.size());
+    for (std::size_t i = 0; i < eigens3.values.size(); ++i) {
+        CAPTURE(i);
+        checkComplexULPs(
+            hmeigens::Complex{
+                std::scalbn(eigens3.values[i].real(), -exponent3),
+                std::scalbn(eigens3.values[i].imag(), -exponent3)
+            },
+            eigens1.values[i],
+            0
+        );
+    }
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver uses toleranceFactor correctly.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix and a tolerance factor
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on it with the factor
+    // THEN  the output is identical to that of hmeigens::makeUpperTriangularInPlace with the factor times hmeigens::getTolerance
+    //
+    // The test is built such that the parts of the function that are not affected by toleranceFactor are skipped. The matrix is upper Hessenberg and the largest component is such that hmeigens::scaleByLargestInPlace returns 0 and effectively does no work.
+    // This also means that the tolerance is 0 ULPs on the check.
+    const hmeigens::Scalar factor = HMS(1e6);
+    hmeigens::SquareMatrix testMatrixReference{
+        {{HMS(-.5), HMS(.75)},  {HMS(.0625), HMS(-.125)}, {HMS(1.), HMS(.25)},    {HMS(1.75), HMS(0.)},
+         {HMS(.75), HMS(-.25)}, {HMS(-.09375), HMS(.5)},  {HMS(.125), HMS(.1875)}, {HMS(.25), HMS(.25)},
+         {HMS(0.), HMS(0.)},    {HMS(.21875), HMS(.25)},  {HMS(.5), HMS(-.0625)},  {HMS(-.25), HMS(.5)},
+         {HMS(0.), HMS(0.)},    {HMS(0.), HMS(0.)},       {HMS(0.), HMS(0.)},      {HMS(1.25), HMS(0.)}}
+    };
+    auto testMatrix = testMatrixReference;
+    hmeigens::Eigenvalues eigens;
+    hmeigens::findEigenvaluesInPlace(testMatrix, eigens, factor);
+    REQUIRE(eigens.exponent == 0);
+    // Manually built reference.
+    auto testMatrixExpected = testMatrixReference;
+    hmeigens::makeUpperTriangularInPlace(
+        testMatrixExpected,
+        factor*hmeigens::getTolerance(testMatrixExpected)
+    );
+    hmeigens::Eigenvalues eigensDefault;
+    // Using the reference for this check spares a copy.
+    hmeigens::findEigenvaluesInPlace(testMatrixReference, eigensDefault);
+    // The test's toleranceFactor must be large enough to change the result, or this case is meaningless.
+    REQUIRE(testMatrixExpected.diagonal() != testMatrixReference.diagonal());
+    checkMatrixULPs(testMatrix, testMatrixExpected, 0);
+}
+
+TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver returns the correct exponent when scaling back would overflow.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
+    // GIVEN a matrix whose eigenvalues overflow
+    // WHEN  hmeigens::findEigenvaluesInPlace acts on it
+    // THEN  the matrix is finite, eigenvalues.exponent is not 0, and the elements of eigenvalues.values multiplied by 2^exponent are the eigenvalues
+    //
+    // Here the eigenvalues are 0. and 2.*max.
+    hmeigens::SquareMatrix testMatrix{
+        {{max, HMS(0.)}, {max, HMS(0.)},
+         {max, HMS(0.)}, {max, HMS(0.)}}
+    };
+    // The function works on a scaled version of the matrix to prevent overflows.
+    auto testMatrixScaled = testMatrix;
+    // The returned exponent here is not needed.
+    static_cast<void>(hmeigens::scaleByLargestInPlace(testMatrixScaled));
+    // This tolerance is needed to compare the values effectively, as it is the one the function uses internally.
+    const auto tolerance = hmeigens::getTolerance(testMatrixScaled);
+    //
+    hmeigens::Eigenvalues eigens;
+    hmeigens::findEigenvaluesInPlace(testMatrix, eigens);
+    // The value of max was scaled by 2^-maxExp, so the exponent is maxExp.
+    REQUIRE(eigens.exponent == maxExp);
+    const hmeigens::SquareMatrix::Container testValuesExpected{
+        {HMS(2.)*std::scalbn(max, -maxExp), HMS(0.)},
+        {HMS(0.), HMS(0.)}};
+    checkComplexSets(eigens.values, testValuesExpected, tolerance);
+    CHECK(hmeigens::isFinite(testMatrix));
 }
 
 TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver throws when it fails to triangularize and alters its input as documented.", "[eigenvalues_solver][findEigenvaluesInPlace]") {
