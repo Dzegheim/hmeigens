@@ -1,0 +1,30 @@
+/// @file
+/// @brief Input and output for matrices.
+// Declarations (hmeigens):
+//     - readMatrix(std::istream&).
+#ifndef HMEIGENS_MATRIX_IO_HPP
+#define HMEIGENS_MATRIX_IO_HPP
+
+#include "hmeigens/square_matrix.hpp"
+
+#include <istream>
+
+namespace hmeigens {
+
+    /// @brief Reads a square matrix from a text stream, in [Matrix Market](https://math.nist.gov/MatrixMarket/formats.html) dense format or in plain format.
+    ///
+    /// The format is selected by the first character of the text. If it's `%` the file is read as Matrix Market, otherwise as plain.
+    /// - **Plain format:** one row of the matrix per line, with the entries separated by whitespace. Each entry can be in any form accepted by `hmeigens::parseComplex`. Lines that are empty or only hold whitespace are skipped.
+    /// - **Matrix Market format:**
+    ///     - the first line must be `%%MatrixMarket matrix array complex general` or `%%MatrixMarket matrix array real general`, where everything except `%%MatrixMarket` is case-insensitive;
+    ///     - empty lines or comments starting with `%` may follow the first line, and are ignored;
+    ///     - after the comments there must be a line that holds the number of rows and columns, and non-square matrices are rejected;
+    ///     - after these there must be the entries of the matrix **in column-major order**, separated by any amount of whitespace. Each entry is one real number for real matrices, and two (real part, then imaginary part) for complex matrices.
+    /// @param input The stream to read from. Any is valid, e.g. `std::ifstream` or `std::istringstream`.
+    /// @return An `hmeigens::SquareMatrix` holding the input values **in row-major order**.
+    /// @note Real matrices are read as complex ones with zero imaginary part.
+    [[nodiscard]] SquareMatrix readMatrix(std::istream& input);
+
+}
+
+#endif
