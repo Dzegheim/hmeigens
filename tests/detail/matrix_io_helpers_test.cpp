@@ -4,7 +4,8 @@
 // - test cases:
 //      - hmeigens::detail::toLower;
 //      - hmeigens::detail::parseDimension;
-//      - hmeigens::detail::readMatrixMarketMatrix.
+//      - hmeigens::detail::readMatrixMarketMatrix;
+//      - hmeigens::detail::readPlainMatrix.
 #include "hmeigens/detail/matrix_io_helpers.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/scalar.hpp"
@@ -56,6 +57,21 @@ static void checkRejectsMM(std::string_view testString, std::string_view expecte
     std::istringstream testInput{std::string{testString}};
     CHECK_THROWS_MATCHES(
         hmeigens::detail::readMatrixMarketMatrix(testInput),
+        Exception,
+        Catch::Matchers::MessageMatches(
+            Catch::Matchers::ContainsSubstring(std::string{expectedText})
+        )
+    );
+    return;
+}
+
+// Same helper as checkRejectsMM, but calls the plain reader.
+template<typename Exception>
+static void checkRejectsPlain(std::string_view testString, std::string_view expectedText) {
+    CAPTURE(testString, expectedText);
+    std::istringstream testInput{std::string{testString}};
+    CHECK_THROWS_MATCHES(
+        hmeigens::detail::readPlainMatrix(testInput),
         Exception,
         Catch::Matchers::MessageMatches(
             Catch::Matchers::ContainsSubstring(std::string{expectedText})
@@ -255,4 +271,74 @@ TEST_CASE("Matrix I/O helpers test: invalid text in the Matrix Market format thr
     // Comment after the body.
     checkRejectsMM<std::invalid_argument>("%%MatrixMarket matrix array real general\n1 1\n42\n% Comment after the body.\n", "Unexpected text after last entry: \"%\"");
 }
+
+/* --------------------------------------------- */
+/* ---- hmeigens::detail::readPlainMatrix ------ */
+/* --------------------------------------------- */
+//
+TEST_CASE("Matrix I/O helpers test: valid plain format text is parsed correctly.", "[matrix_io_helpers][detail][readPlainMatrix]") {
+    // GIVEN text representing a square matrix in the plain format
+    // WHEN  hmeigens::detail::readPlainMatrix parses it
+    // THEN  the matrix holds the expected entries in row-major order
+    //
+    // The tolerance here is 0 ULPs as all chosen elements are either exactly representable in both double and float or rounded to the same value in literal and text.
+    //
+    // Real.
+    std::istringstream testInput1{"1 2\n3 4\n"};
+    const hmeigens::SquareMatrix testMatrixExpected1{
+        {{HMS(1.), HMS(0.)}, {HMS(2.), HMS(0.)},
+         {HMS(3.), HMS(0.)}, {HMS(4.), HMS(0.)}}
+    };
+    checkMatrixULPs(hmeigens::detail::readPlainMatrix(testInput1), testMatrixExpected1, 0);
+    // 1x1, no \n at EOF (allowed).
+    std::istringstream testInput2{"42"};
+    const hmeigens::SquareMatrix testMatrixExpected2{{{HMS(42.), HMS(0.)}}};
+    checkMatrixULPs(hmeigens::detail::readPlainMatrix(testInput2), testMatrixExpected2, 0);
+    // Fors accepted by hmeigens::parseComplex.
+    std::istringstream testInput3{"1,2 3i .4\n5+6i 7e7 8.i \n9e-1,9e1 -i +i\n"};
+    const hmeigens::SquareMatrix testMatrixExpected3{
+        {{HMS(1.), HMS(2.)}, {HMS(0.), HMS(3.)}, {HMS(.4), HMS(0.)},
+         {HMS(5.), HMS(6.)}, {HMS(7e7), HMS(0.)}, {HMS(0.), HMS(8.)},
+         {HMS(9.e-1), HMS(9.e1)}, {HMS(0.), HMS(-1.)}, {HMS(0.), HMS(1.)}}
+    };
+    checkMatrixULPs(hmeigens::detail::readPlainMatrix(testInput3), testMatrixExpected3, 0);
+    // Blank lines before, between, and after the rows.
+    // Same expected value as case 1.
+    std::istringstream testInput4{"\n \t\n1 2\n\n3 4\n\n"};
+    checkMatrixULPs(hmeigens::detail::readPlainMatrix(testInput4), testMatrixExpected1, 0);
+    // Random types of whitespace and line endings.
+    // Same expected value as case 1.
+    std::istringstream testInput5{"1\t 2 \r\n3  4\r\n"};
+    checkMatrixULPs(hmeigens::detail::readPlainMatrix(testInput5), testMatrixExpected1, 0);
+}
+
+TEST_CASE("Matrix I/O helpers test: invalid text in the plain format throws.", "[matrix_io_helpers][detail][readPlainMatrix]") {
+    // GIVEN text that is NOT a square matrix in the plain format
+    // WHEN  hmeigens::detail::readPlainMatrix parses it
+    // THEN  it throws the expected exception with the expected message
+    //
+    // Empty.
+    checkRejectsPlain<std::invalid_argument>("", "the input is blank.");
+    // Only blank lines.
+    checkRejectsPlain<std::invalid_argument>(" \n\t\n\n", "the input is blank.");
+    // Invalid entries.
+    checkRejectsPlain<std::invalid_argument>("1 x\n3 4\n", "entry number 2 at line 1.");
+    checkRejectsPlain<std::invalid_argument>("% 67\n1\n", "entry number 1 at line 1.");
+    checkRejectsPlain<std::invalid_argument>("weewoo\n1\n", "entry number 1 at line 1.");
+    // Positioning check: blank lines are counted, so the message points at the line in the text.
+    checkRejectsPlain<std::invalid_argument>("\n\n1 2\n3 x\n", "entry number 2 at line 4.");
+    // Rows that don't match the first one.
+    // Shorter.
+    checkRejectsPlain<std::invalid_argument>("1 2\n3\n", "Entries in the first row: 2.\n---> Entries in line 2: 1.");
+    // Longer.
+    checkRejectsPlain<std::invalid_argument>("\n\n1 2\n3 4 5\n", "Entries in the first row: 2.\n---> Entries in line 4: 3.");
+    // Non-square matrices.
+    // A single row.
+    checkRejectsPlain<std::invalid_argument>("42 67\n", "The provided matrix is 1x2.");
+    // More columns than rows.
+    checkRejectsPlain<std::invalid_argument>("1 2 3\n4 5 6\n", "The provided matrix is 2x3.");
+    // More rows than columns.
+    checkRejectsPlain<std::invalid_argument>("1 2\n3 4\n5 6\n", "The provided matrix is 3x2.");
+}
+
 #undef HMS

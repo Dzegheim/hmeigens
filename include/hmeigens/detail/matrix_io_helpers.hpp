@@ -3,7 +3,8 @@
 // Declarations (hmeigens::detail):
 //     - toLower(std::string);
 //     - parseDimension(std::string_view);
-//     - readMatrixMarketMatrix(std::istream&).
+//     - readMatrixMarketMatrix(std::istream&);
+//     - readPlainMatrix(std::istream&).
 #ifndef HMEIGENS_DETAIL_MATRIX_IO_HELPERS_HPP
 #define HMEIGENS_DETAIL_MATRIX_IO_HELPERS_HPP
 
@@ -26,6 +27,10 @@ namespace hmeigens::detail {
     // This function reads a square matrix in the Matrix Market format (see hmeigens::readMatrix).
     // Throws std::invalid_argument if the text is not a square matrix in that format. Also throws as hmeigens::detail::validateSize if a correctly parsed matrix size is rejected by that function's check (std::length_error for values that are too large, std::invalid_argument for 0).
     [[nodiscard]] SquareMatrix readMatrixMarketMatrix(std::istream& input);
+
+    // This function reads a square matrix in the plain format (see hmeigens::readMatrix).
+    // Throws std::invalid_argument if the text is not a square matrix in that format.
+    [[nodiscard]] SquareMatrix readPlainMatrix(std::istream& input);
 
 }
 

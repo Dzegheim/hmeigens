@@ -3,7 +3,8 @@
 // Definitions (hmeigens::detail):
 //     - toLower(std::string);
 //     - parseDimension(std::string_view);
-//     - readMatrixMarketMatrix(std::istream&).
+//     - readMatrixMarketMatrix(std::istream&);
+//     - readPlainMatrix(std::istream&).
 #include "hmeigens/detail/matrix_io_helpers.hpp"
 #include "hmeigens/detail/text_escape.hpp"
 #include "hmeigens/square_matrix.hpp"
@@ -152,6 +153,49 @@ hmeigens::SquareMatrix hmeigens::detail::readMatrixMarketMatrix(std::istream& in
         for (std::size_t col = row+1; col < size; ++col) {
             std::swap(body[row*size + col], body[col*size + row]);
         }
+    }
+    return hmeigens::SquareMatrix{std::move(body)};
+}
+
+hmeigens::SquareMatrix hmeigens::detail::readPlainMatrix(std::istream& input) {
+    hmeigens::SquareMatrix::Container body;
+    std::size_t readRows = 0;
+    std::size_t readColumns = 0;
+    std::size_t lineNumber = 0;
+    std::string line;
+    while (std::getline(input, line)) {
+        ++lineNumber;
+        std::istringstream lineStream{line};
+        std::string element;
+        std::size_t elementsOnCurrentLine = 0;
+        while (lineStream >> element) {
+            ++elementsOnCurrentLine;
+            try {
+                body.push_back(hmeigens::parseComplex(element));
+            }
+            catch (const hmeigens::ParseError& error) {
+                throw std::invalid_argument{std::format("Plain format error: incorrectly formatted entry.\n---> Issue: entry number {0} at line {1}.\n---> {2}", elementsOnCurrentLine, lineNumber, error.what())};
+            }
+        }
+        // Skips blank line.
+        if (elementsOnCurrentLine == 0) {
+            continue;
+        }
+        // The first line with content sets the number of elements per row...
+        if (readRows == 0) {
+            readColumns = elementsOnCurrentLine;
+        }
+        // ...that will be checked against at every subsequent line.
+        if (elementsOnCurrentLine != readColumns) {
+            throw std::invalid_argument{std::format("Plain format error: invalid matrix shape.\n---> Entries in the first row: {0}.\n---> Entries in line {1}: {2}.", readColumns, lineNumber, elementsOnCurrentLine)};
+        }
+        ++readRows;
+    }
+    if (readRows == 0) {
+        throw std::invalid_argument{"Plain format error: the input is blank."};
+    }
+    if (readRows != readColumns) {
+        throw std::invalid_argument{std::format("Plain format error: HMEigenS can only handle square matrices.\n---> The provided matrix is {0}x{1}.", readRows, readColumns)};
     }
     return hmeigens::SquareMatrix{std::move(body)};
 }
