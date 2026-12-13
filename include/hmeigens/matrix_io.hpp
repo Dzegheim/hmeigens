@@ -22,6 +22,9 @@ namespace hmeigens {
     ///     - after these there must be the entries of the matrix **in column-major order**, separated by any amount of whitespace. Each entry is one real number for real matrices, and two (real part, then imaginary part) for complex matrices.
     /// @param input The stream to read from. Any is valid, e.g. `std::ifstream` or `std::istringstream`.
     /// @return An `hmeigens::SquareMatrix` holding the input values **in row-major order**.
+    /// @throws std::invalid_argument if `input` does not hold a square matrix in either format.
+    /// @throws std::length_error if `input` is in the Matrix Market format, the size in it is a valid one that fits into `std::size_t`, but it exceeds `hmeigens::maxMatrixSize`.
+    /// @throws std::runtime_error if `input.bad()`.
     /// @note Real matrices are read as complex ones with zero imaginary part.
     [[nodiscard]] SquareMatrix readMatrix(std::istream& input);
 

@@ -81,6 +81,7 @@ set(HMEIGENS_SOURCES
     eigenvalues_solver.cpp
     detail/qrgivens.cpp
     detail/matrix_io_helpers.cpp
+    matrix_io.cpp
 )
 list(TRANSFORM HMEIGENS_SOURCES PREPEND src/hmeigens/)
 

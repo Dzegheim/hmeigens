@@ -19,10 +19,14 @@ set(HMEIGENS_TEST_SOURCES
     eigenvalues_solver_test.cpp
     detail/qrgivens_test.cpp
     detail/matrix_io_helpers_test.cpp
+    matrix_io_test.cpp
     )
 
 add_executable(${PROJECT_NAME_LOWER}_tests ${HMEIGENS_TEST_SOURCES})
 target_link_libraries(${PROJECT_NAME_LOWER}_tests PRIVATE ${PROJECT_NAME_LOWER}_core ${PROJECT_NAME_LOWER}_flags Catch2::Catch2WithMain)
+
+# Absolute path of the folder with the input files used by the I/O tests.
+target_compile_definitions(${PROJECT_NAME_LOWER}_tests PRIVATE HMEIGENS_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 include(Catch)
