@@ -52,3 +52,20 @@ endif()
 if(HMEIGENS_COVERAGE)
     target_compile_options(${PROJECT_NAME_LOWER}_tests PRIVATE --coverage -O0)
 endif()
+
+# Tests of the program.
+# Bad call. No arguments.
+add_test(NAME program_no_arguments COMMAND ${PROJECT_NAME_LOWER})
+set_tests_properties(program_no_arguments PROPERTIES PASS_REGULAR_EXPRESSION "Usage")
+# Bad call. Bad arguments.
+add_test(NAME program_bad_parameter COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/plain_2x2.txt ${CMAKE_CURRENT_BINARY_DIR}/program_output_parameters 1 10aaaah! 5)
+set_tests_properties(program_bad_parameter PROPERTIES PASS_REGULAR_EXPRESSION "Invalid stall limit")
+# Bad input. File doesn't exist.
+add_test(NAME program_missing_input COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/garbage.txt ${CMAKE_CURRENT_BINARY_DIR}/program_output)
+set_tests_properties(program_missing_input PROPERTIES PASS_REGULAR_EXPRESSION "Could not open the input file")
+# Good input. Plain format.
+add_test(NAME program_plain_input COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/plain_2x2.txt ${CMAKE_CURRENT_BINARY_DIR}/program_output)
+set_tests_properties(program_plain_input PROPERTIES PASS_REGULAR_EXPRESSION "Eigenvalues found!")
+# Good input. Matrix Market format. Valid arguments.
+add_test(NAME program_with_parameters COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/mm_complex_2x2.txt ${CMAKE_CURRENT_BINARY_DIR}/program_output_parameters 1 10 5)
+set_tests_properties(program_with_parameters PROPERTIES PASS_REGULAR_EXPRESSION "Eigenvalues found!")
