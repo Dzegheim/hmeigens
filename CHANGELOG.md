@@ -30,7 +30,7 @@ Version 0.2.0 is recorded from git history.
 - **New helpers in `tolerances.hpp`.** Specifically:
     - `hmeigens::toleranceTolerance`, used to test `hmeigens::getTolerance`;
     - `hmeigens::normPreservationTolerance` and `hmeigens::eigenPreservationTolerance`, used to test `hmeigens::makeUpperHessenbergInPlace`.
-- **New pair of constants `HMEIGENS_TOLERANCE_K` and `hmeigens::toleranceK`.** The first is a temporary value that needs to be computed in benchmarking when the codebase is done, and will later be a configurable value via CMake. The second is just a cast of the other to `hmeigens::Scalar`. See documentation for details on what they represent.
+- **New pair of constants `HMEIGENS_TOLERANCE_K` and `hmeigens::toleranceK`.** The first is a benchmarked value that multiplies the tolerance to correctly detect deflation. The second is just a cast of the other to `hmeigens::Scalar`. See documentation for details on what they represent.
 - **New tests.** Specifically:
     - `hmeigens::isFinite` thoroughly tested;
     - `hmeigens::normTolerance` and `hmeigens::toleranceTolerance` return the expected values;

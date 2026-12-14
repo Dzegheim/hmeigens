@@ -57,6 +57,11 @@ constexpr int minExpDenorm = std::numeric_limits<hmeigens::Scalar>::min_exponent
 static const hmeigens::Scalar belowTwo = std::nextafter(HMS(2.), HMS(0.));
 static const hmeigens::Scalar belowOne = std::nextafter(HMS(1.), HMS(0.));
 
+// Addendum: after HMEIGENS_TOLERANCE_K was benchmarked and selected as 0.01 (from its temporary value of 1.) some of these tests broke. Since the idea remains correct, the simple fix here is to cancel out K by "scaling it back" to 1. by hand.
+// The issue comes from the fact that the error on the eigenvalues is due to the rounding, not due to the deflation.
+// Me recycling it here caused the issue as it was the correct value for the "wrong" reason.
+constexpr hmeigens::Scalar kInverse = HMS(1.)/hmeigens::toleranceK;
+
 /* --------------------------------------------- */
 /* ------------------ Helpers ------------------ */
 /* --------------------------------------------- */
@@ -673,7 +678,7 @@ TEST_CASE("Eigenvalues solver test: upper triangular matrices are the same withi
     auto testMatrix1 = testMatrixExpected1;
     const auto tolerance1 = hmeigens::getTolerance(testMatrix1);
     hmeigens::makeUpperTriangularInPlace(testMatrix1, tolerance1);
-    checkMatrixAbs(testMatrix1, testMatrixExpected1, tolerance1);
+    checkMatrixAbs(testMatrix1, testMatrixExpected1, kInverse*tolerance1);
     // Upper triangular matrix.
     const hmeigens::SquareMatrix testMatrixExpected2{
         {{HMS(1.), HMS(1.)}, {HMS(2.), HMS(2.)}, {HMS(3.), HMS(3.)},   {HMS(4.), HMS(4.)},
@@ -684,7 +689,7 @@ TEST_CASE("Eigenvalues solver test: upper triangular matrices are the same withi
     auto testMatrix2 = testMatrixExpected2;
     const auto tolerance2 = hmeigens::getTolerance(testMatrix2);
     hmeigens::makeUpperTriangularInPlace(testMatrix2, tolerance2);
-    checkMatrixAbs(testMatrix2, testMatrixExpected2, tolerance2);
+    checkMatrixAbs(testMatrix2, testMatrixExpected2, kInverse*tolerance2);
 }
 
 TEST_CASE("Eigenvalues solver test: the in-place upper triangular transformation returns the correct reference.", "[eigenvalues_solver][makeUpperTriangularInPlace]") {
@@ -1228,7 +1233,7 @@ TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver finds correct
         {{HMS(2.), HMS(0.)}, {HMS(1.), HMS(-1.)},
          {HMS(1.), HMS(1.)}, {HMS(3.), HMS(0.)}}
     };
-    const auto tolerance1 = hmeigens::getTolerance(testMatrix1);
+    const auto tolerance1 = kInverse*hmeigens::getTolerance(testMatrix1);
     const hmeigens::SquareMatrix::Container testValuesExpected1{{HMS(1.), HMS(0.)}, {HMS(4.), HMS(0.)}};
     hmeigens::Eigenvalues eigens1;
     hmeigens::findEigenvaluesInPlace(testMatrix1, eigens1);
@@ -1243,7 +1248,7 @@ TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver finds correct
          {HMS(3.), HMS(0.)}, {HMS(4.), HMS(0.)}, {HMS(1.), HMS(0.)}, {HMS(2.), HMS(0.)},
          {HMS(2.), HMS(0.)}, {HMS(3.), HMS(0.)}, {HMS(4.), HMS(0.)}, {HMS(1.), HMS(0.)}}
     };
-    const auto tolerance2 = hmeigens::getTolerance(testMatrix2);
+    const auto tolerance2 = kInverse*hmeigens::getTolerance(testMatrix2);
     const hmeigens::SquareMatrix::Container testValuesExpected2{{HMS(10.), HMS(0.)}, {HMS(-2.), HMS(-2.)}, {HMS(-2.), HMS(0.)}, {HMS(-2.), HMS(2.)}};
     hmeigens::Eigenvalues eigens2;
     hmeigens::findEigenvaluesInPlace(testMatrix2, eigens2);
@@ -1258,7 +1263,7 @@ TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver finds correct
          {HMS(0.), HMS(-1.)}, {HMS(.5), HMS(0.)},  {HMS(1.), HMS(1.)},  {HMS(2.), HMS(0.)},
          {HMS(2.), HMS(0.)},  {HMS(0.), HMS(-1.)}, {HMS(.5), HMS(0.)},  {HMS(1.), HMS(1.)}}
     };
-    const auto tolerance3 = hmeigens::getTolerance(testMatrix3);
+    const auto tolerance3 = kInverse*hmeigens::getTolerance(testMatrix3);
     const hmeigens::SquareMatrix::Container testValuesExpected3{{HMS(3.5), HMS(0.)}, {HMS(1.), HMS(3.5)}, {HMS(-1.5), HMS(0.)}, {HMS(1.), HMS(.5)}};
     hmeigens::Eigenvalues eigens3;
     hmeigens::findEigenvaluesInPlace(testMatrix3, eigens3);
@@ -1367,8 +1372,8 @@ TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver returns the c
     auto testMatrixScaled = testMatrix;
     // The returned exponent here is not needed.
     static_cast<void>(hmeigens::scaleByLargestInPlace(testMatrixScaled));
-    // This tolerance is needed to compare the values effectively, as it is the one the function uses internally.
-    const auto tolerance = hmeigens::getTolerance(testMatrixScaled);
+    // This tolerance is needed to compare the values effectively, as it is the one the function uses internally (with K cancelled, see the definition of kInvers at the top of the file).
+    const auto tolerance = kInverse*hmeigens::getTolerance(testMatrixScaled);
     //
     hmeigens::Eigenvalues eigens;
     hmeigens::findEigenvaluesInPlace(testMatrix, eigens);

@@ -14,20 +14,18 @@
 #include <limits>   // For std::numeric_limits
 #include <cstddef>  // For std::size_t
 
-#ifndef HMEIGENS_TOLERANCE_K
-/// @brief **TEMPORARY VALUE. This value is meaningless until the project is completed and successfully benchmarked.** Multiplicative constant for the function `hmeigens::getTolerance`.
+/// @brief Multiplicative constant for the function `hmeigens::getTolerance`.
 ///
-/// This value is a multiplicative constant used to adjust the tolerance of the checks enforced in the file `predicates.hpp`.
-/// The current value of `1.` is temporary, and it is meant to be measured by the benchmarks, but this cannot be done until the solver is completed.
-/// This entry will contain information on the benchmarks, when available.
-/// See `hmeigens::getTolerance` for an extensive discussion on the shape of the tolerance. This constant engulfs the elements from the theory that are not tied to the matrix:
-/// - the \f(2\f) factor between \f(\varepsilon\f) and \f(u\f);
-/// - the \f(c\f) *small constant*.
-/// @warning This is a temporary value pending benchmarking.
+/// This value is a multiplicative constant used to adjust the tolerance of deflation checks performed by `hmeigens::makeUpperTriangularInPlace` and of the checks enforced in the file `predicates.hpp`.
+/// The current value of `0.01` was measured with `benchmarks/tolerance_k_bench.cpp`.
+/// The benchmarks showed that reducing this value has basically no effect on the precision of the eigenvalues in the `double` build, and just makes it a bit slower, with no significant improvement.
+/// This value is however very important in the `float` build. The current value of `0.01` is the largest at which the tested sizes (up to `200`) have errors compared to the norm of the matrix that remain almost constant as the value is reduced further. The tolerance grows with the size (squared), so this value most likely needs to be reduced for larger matrices. The tolerance can be modified at runtime with the parameter `toleranceFactor` (see `hmeigens::findEigenvaluesInPlace`).
+/// See `hmeigens::getTolerance` for an extensive discussion on the shape of the tolerance.
 /// @sa hmeigens::toleranceK
 /// @sa hmeigens::getTolerance(const hmeigens::SquareMatrix &)
-#define HMEIGENS_TOLERANCE_K 1.
-#endif
+/// @sa hmeigens::makeUpperTriangularInPlace
+/// @sa hmeigens::findEigenvaluesInPlace
+#define HMEIGENS_TOLERANCE_K 0.01
 
 namespace hmeigens {
 

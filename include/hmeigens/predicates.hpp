@@ -21,7 +21,7 @@ namespace hmeigens {
 
     /// @brief Computes the tolerance that is used by predicates to assess if numbers verify properties.
     ///
-    /// The Francis QR algorithm performs several operations, each introducing roundings. The tolerance adopted here comes from the bounds provided in *Matrix Computations* (Golub & Van Loan, 4th edition, 2013).
+    /// The shifted QR algorithm performs several operations, each introducing roundings. The tolerance adopted here comes from the bounds provided in *Matrix Computations* (Golub & Van Loan, 4th edition, 2013).
     /// In particular the statements that matter here are:
     /// - Section 7.4.3 **The Hessenberg Reduction**: after reducing a matrix \f(\mathbf{M}\f) to Hessenberg form, this form is similar to (and thus has the same eigenvalues as) \f(\mathbf{M}+\mathbf{E}\f), where \f(\mathbf{E}\f) is a perturbation of \f(\mathbf{M}\f) whose norm is \f(\left\|\mathbf{E}\right\|_F\leq c\cdot n^2\cdot u\cdot\left\|\mathbf{M}\right\|_F\f), with \f(c\f) a small constant, \f(n\f) the size of the matrix \f(\mathbf{M}\f), \f(u\f) the unit roundoff (i.e. half of `hmeigens::epsilon`), and \f(\left\|\cdot\right\|_F\f) the Frobenius norm (`hmeigens::SquareMatrix::norm`, also \f(\left\|\cdot\right\|\f));
     /// - Section 7.5.6 **QR algorithm**: for the whole process the norm of the perturbation is of the same order of magnitude as \f(u\cdot\left\|\mathbf{M}\right\|_2\f), where \f(\left\|\cdot\right\|_2\f) is the \f(2\f)-norm, which satisfies \f(\left\|\mathbf{M}\right\|_2 \leq \left\|\mathbf{M}\right\|_F \leq \sqrt{n}\left\|\mathbf{M}\right\|_2\f) (*ibid.*, 2.3.2).
@@ -32,7 +32,7 @@ namespace hmeigens {
     /// \f]
     /// where \f(\varepsilon=2u\f) is `hmeigens::epsilon`, while \f(k\f) is `hmeigens::toleranceK`.
     /// The value \f(n^2\f) is included in the tolerance for the whole process since it is part of the Hessenberg reduction bound, and no information is provided about its influence on the whole QR algorithm.
-    /// The value of the constant incorporates the factor of \f(2\f) between \f(u\f) and \f(\varepsilon\f), as well as \f(c\f).
+    /// The value of the constant \f(k\f) is measured. See `HMEIGENS_TOLERANCE_K` for more information.
     ///
     /// This tolerance is used to determine, for example, when a number is `0.` with respect to the matrix to verify triangularity, or any other property described by the other functions of `predicates.hpp`.
     /// @param matrix The matrix to compute the tolerance of.
