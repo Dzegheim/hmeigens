@@ -20,6 +20,7 @@ set(HMEIGENS_TEST_SOURCES
     detail/qrgivens_test.cpp
     detail/matrix_io_helpers_test.cpp
     matrix_io_test.cpp
+    argparse_test.cpp
     )
 
 add_executable(${PROJECT_NAME_LOWER}_tests ${HMEIGENS_TEST_SOURCES})
