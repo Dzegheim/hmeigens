@@ -103,6 +103,10 @@ elseif(NOT HMEIGENS_SCALAR STREQUAL "double")
 endif()
 message(STATUS "Floating-point type selected: ${HMEIGENS_SCALAR}.")
 
+# Command-line program.
+add_executable(${PROJECT_NAME_LOWER} src/app/hmeigens.cpp)
+target_link_libraries(${PROJECT_NAME_LOWER} PRIVATE ${PROJECT_NAME_LOWER}_core ${PROJECT_NAME_LOWER}_flags)
+
 # Coverage options.
 # Used for testing to verify what parts of the code ACTUALLY run.
 # Note: It's only for GCC and Clang.
