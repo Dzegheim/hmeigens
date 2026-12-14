@@ -2,11 +2,13 @@
 /// @brief Input and output for matrices.
 // Declarations (hmeigens):
 //     - readMatrix(std::istream&);
-//     - writeMatrix(std::ostream&, const SquareMatrix&, const int).
+//     - writeMatrix(std::ostream&, const SquareMatrix&, const int);
+//     - writeEigenvalues(std::ostream&, const Eigenvalues&).
 #ifndef HMEIGENS_MATRIX_IO_HPP
 #define HMEIGENS_MATRIX_IO_HPP
 
 #include "hmeigens/square_matrix.hpp"
+#include "hmeigens/eigenvalues_solver.hpp"
 
 #include <istream>
 #include <ostream>
@@ -38,6 +40,14 @@ namespace hmeigens {
     /// @param exponent If not `0` a comment is added immediately after the header stating that all values in the matrix must be multiplied by \f(2^\text{exponent}\f). See `hmeigens::findEigenvaluesInPlace` for more details. Defaulted to `0`.
     /// @sa hmeigens::findEigenvaluesInPlace
     void writeMatrix(std::ostream& output, const SquareMatrix& matrix, const int exponent = 0);
+
+    /// @brief Writes the eigenvalues of a square matrix in algebraic form (one per line) to a text stream and records the exponent in the first line (even if it is `0`).
+    ///
+    /// Each number is written with the shortest representation that reads back to the same value.
+    /// @param output The stream to write to. Any is valid, e.g. `std::ofstream` or `std::ostringstream`.
+    /// @param eigenvalues The eigenvalues to write.
+    /// @throws std::invalid_argument if `eigenvalues.values` is empty.
+    void writeEigenvalues(std::ostream& output, const Eigenvalues& eigenvalues);
 
 }
 

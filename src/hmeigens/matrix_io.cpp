@@ -2,10 +2,13 @@
 // All functions are fully documented at their declarations.
 // Definitions (hmeigens):
 //     - readMatrix(std::istream&);
-//     - writeMatrix(std::ostream&, const SquareMatrix&, const int).
+//     - writeMatrix(std::ostream&, const SquareMatrix&, const int);
+//     - writeEigenvalues(std::ostream&, const Eigenvalues&).
 #include "hmeigens/matrix_io.hpp"
 #include "hmeigens/square_matrix.hpp"
 #include "hmeigens/detail/matrix_io_helpers.hpp"
+#include "hmeigens/eigenvalues_solver.hpp"
+#include "hmeigens/scalar.hpp"
 
 #include <istream>
 #include <ostream>
@@ -47,6 +50,34 @@ void hmeigens::writeMatrix(std::ostream& output, const hmeigens::SquareMatrix& m
         for (std::size_t row = 0; row < matrix.size(); ++row) {
             output << std::format("{0} {1}\n", matrix(row, col).real(), matrix(row, col).imag());
         }
+    }
+    return;
+}
+
+void hmeigens::writeEigenvalues(std::ostream& output, const hmeigens::Eigenvalues& eigenvalues) {
+    if (eigenvalues.values.empty()) {
+        throw std::invalid_argument{"No eigenvalues provided."};
+    }
+    output << std::format("IMPORTANT: all values below must be multiplied by 2^{0}.\n", eigenvalues.exponent);
+    // Just like in hmeigens::writeMatrix, std::format writes the shortest text that reads back to the same value.
+    for (const auto& value : eigenvalues.values) {
+        const auto real = value.real();
+        const auto imag = value.imag();
+        const bool hasReal = (real != hmeigens::Scalar{});
+        const bool hasImag = (imag != hmeigens::Scalar{});
+        // The real part must always be written unless the number is purely imaginary.
+        if (hasReal or not hasImag) {
+            output << std::format("{0}", real);
+        }
+        if (hasImag) {
+            output << (
+                // If there is a real part and the imaginary part is positive it needs a "+".
+                hasReal and imag > hmeigens::Scalar{} ?
+                std::format("+{0}i", imag) :
+                std::format("{0}i", imag)
+            );
+        }
+        output << "\n";
     }
     return;
 }
