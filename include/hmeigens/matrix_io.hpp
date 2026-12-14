@@ -1,13 +1,15 @@
 /// @file
 /// @brief Input and output for matrices.
 // Declarations (hmeigens):
-//     - readMatrix(std::istream&).
+//     - readMatrix(std::istream&);
+//     - writeMatrix(std::ostream&, const SquareMatrix&, const int).
 #ifndef HMEIGENS_MATRIX_IO_HPP
 #define HMEIGENS_MATRIX_IO_HPP
 
 #include "hmeigens/square_matrix.hpp"
 
 #include <istream>
+#include <ostream>
 
 namespace hmeigens {
 
@@ -27,6 +29,15 @@ namespace hmeigens {
     /// @throws std::runtime_error if `input.bad()`.
     /// @note Real matrices are read as complex ones with zero imaginary part.
     [[nodiscard]] SquareMatrix readMatrix(std::istream& input);
+
+    /// @brief Writes a square matrix to a text stream, in the Matrix Market format `array complex general`.
+    ///
+    /// Each number is written with the shortest representation that reads back to the same value, so `hmeigens::readMatrix` recovers the matrix exactly.
+    /// @param output The stream to write to. Any is valid, e.g. `std::ofstream` or `std::ostringstream`.
+    /// @param matrix The matrix to write.
+    /// @param exponent If not `0` a comment is added immediately after the header stating that all values in the matrix must be multiplied by \f(2^\text{exponent}\f). See `hmeigens::findEigenvaluesInPlace` for more details. Defaulted to `0`.
+    /// @sa hmeigens::findEigenvaluesInPlace
+    void writeMatrix(std::ostream& output, const SquareMatrix& matrix, const int exponent = 0);
 
 }
 
