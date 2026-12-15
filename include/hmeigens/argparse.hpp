@@ -18,11 +18,11 @@
 
 namespace hmeigens {
 
-    /// @brief This function reads an `hmeigens::Scalar` from the command-line to be used as `toleranceFactor` (see `hmeigens::makeUpperTriangularInPlace`).
+    /// @brief This function reads an `hmeigens::Scalar` from the command-line to be used as `toleranceFactor` (see `hmeigens::findEigenvaluesInPlace`).
     /// @param text The text to be read.
     /// @return An `hmeigens::Scalar` holding the absolute value of the number in `text`.
     /// @throws std::invalid_argument if the given text cannot be read as an `hmeigens::Scalar` or is not finite as per `std::isfinite()`.
-    /// @sa hmeigens::makeUpperTriangularInPlace
+    /// @sa hmeigens::findEigenvaluesInPlace
     [[nodiscard]] Scalar parseTolerance(const std::string_view text);
 
     /// @brief This function reads an `std::uint64_t` from the command-line to be used as either `attemptsLimit` or `stallLimit` (see `hmeigens::makeUpperTriangularInPlace`).
