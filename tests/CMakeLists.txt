@@ -60,6 +60,9 @@ set_tests_properties(program_no_arguments PROPERTIES PASS_REGULAR_EXPRESSION "Us
 # Bad call. Bad arguments.
 add_test(NAME program_bad_parameter COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/plain_2x2.txt ${CMAKE_CURRENT_BINARY_DIR}/program_output_parameters 1 10aaaah! 5)
 set_tests_properties(program_bad_parameter PROPERTIES PASS_REGULAR_EXPRESSION "Invalid stall limit")
+# Bad call: invalid stallLimit.
+add_test(NAME program_zero_stall_limit COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/plain_2x2.txt ${CMAKE_CURRENT_BINARY_DIR}/program_zero_stall 1 0 5)
+set_tests_properties(program_zero_stall_limit PROPERTIES PASS_REGULAR_EXPRESSION "stallLimit cannot be 0")
 # Bad input. File doesn't exist.
 add_test(NAME program_missing_input COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/garbage.txt ${CMAKE_CURRENT_BINARY_DIR}/program_output)
 set_tests_properties(program_missing_input PROPERTIES PASS_REGULAR_EXPRESSION "Could not open the input file")
@@ -69,3 +72,22 @@ set_tests_properties(program_plain_input PROPERTIES PASS_REGULAR_EXPRESSION "Eig
 # Good input. Matrix Market format. Valid arguments.
 add_test(NAME program_with_parameters COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/mm_complex_2x2.txt ${CMAKE_CURRENT_BINARY_DIR}/program_output_parameters 1 10 5)
 set_tests_properties(program_with_parameters PROPERTIES PASS_REGULAR_EXPRESSION "Eigenvalues found!")
+# Failed triangularization.
+set(FAILED_OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/program_failure)
+# Removes the files of a previous run.
+add_test(NAME program_failure_cleanup COMMAND ${CMAKE_COMMAND} -E rm -f ${FAILED_OUTPUT}_failed_partial.mtx ${FAILED_OUTPUT}_triangularized.mtx ${FAILED_OUTPUT}_eigenvalues.txt)
+set_tests_properties(program_failure_cleanup PROPERTIES FIXTURES_SETUP program_failure_clean)
+# The given parameters make it fail on purpose.
+add_test(NAME program_failed_triangularization COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/plain_6x6.txt ${FAILED_OUTPUT} 1 1 0)
+set_tests_properties(program_failed_triangularization PROPERTIES PASS_REGULAR_EXPRESSION "The partially triangularized matrix was written at" FIXTURES_REQUIRED program_failure_clean FIXTURES_SETUP program_failure_run)
+# The partial matrix is written successfully.
+add_test(NAME program_failed_partial_written COMMAND ${CMAKE_COMMAND} -E cat ${FAILED_OUTPUT}_failed_partial.mtx)
+set_tests_properties(program_failed_partial_written PROPERTIES PASS_REGULAR_EXPRESSION "%%MatrixMarket matrix array complex general" FIXTURES_REQUIRED program_failure_run)
+# The success files are not created.
+add_test(NAME program_failed_no_triangularized COMMAND ${CMAKE_COMMAND} -E cat ${FAILED_OUTPUT}_triangularized.mtx)
+set_tests_properties(program_failed_no_triangularized PROPERTIES WILL_FAIL TRUE FIXTURES_REQUIRED program_failure_run)
+add_test(NAME program_failed_no_eigenvalues COMMAND ${CMAKE_COMMAND} -E cat ${FAILED_OUTPUT}_eigenvalues.txt)
+set_tests_properties(program_failed_no_eigenvalues PROPERTIES WILL_FAIL TRUE FIXTURES_REQUIRED program_failure_run)
+# In this case the partial matrix cannot be written.
+add_test(NAME program_failed_unwritable COMMAND ${PROJECT_NAME_LOWER} ${CMAKE_CURRENT_SOURCE_DIR}/data/plain_6x6.txt ${CMAKE_CURRENT_BINARY_DIR}/no_such_folder/program_failure 1 1 0)
+set_tests_properties(program_failed_unwritable PROPERTIES PASS_REGULAR_EXPRESSION "While attempting to write the partial matrix")
