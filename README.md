@@ -260,7 +260,7 @@ cd ./build/benchmark/benchmarks/
 
 The benchmark preset also builds two standalone programs in the same folder, which take no arguments and print their results as tables to standard output. They are:
 - `hmeigens_tolerance_k` builds random normal matrices and finds their eigenvalues with various values of `HMEIGENS_TOLERANCE_K`. It then prints the worst eigenvalue error and the time spent in the solver for each. It was used to choose the current value of `0.01`;
-- `hmeigens_precision` prints the worst eigenvalue error on randomly built normal, non-normal and defective matrices (see [Precision](#tolerance)).
+- `hmeigens_precision` prints the worst eigenvalue error on randomly built normal, non-normal and defective matrices (see [Precision](#precision)).
 
 ```bash
 # Assuming to already be in the benchmark folder.
