@@ -1453,8 +1453,8 @@ TEST_CASE("Eigenvalues solver test: the in-place eigenvalue solver keeps the exp
     // WHEN  hmeigens::findEigenvaluesInPlace fails to triangularize it within attemptsLimit
     // THEN  the matrix is finite and eigenvalues.exponent is not 0
     hmeigens::SquareMatrix testMatrix{
-        {{HMS(0.), HMS(0.)},            {HMS(.6)*max, HMS(.8)*max},
-         {HMS(.6)*max, -(HMS(.8)*max)}, {HMS(0.), HMS(0.)}}
+        {HMS(.9)*max, HMS(.9)*max,
+         HMS(.9)*max, -HMS(.9)*max}
     };
     hmeigens::Eigenvalues eigens;
     // This check fails the test if the function does not throw and skips the checks below, which wouldn't make sense.
