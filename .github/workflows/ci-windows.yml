@@ -40,7 +40,7 @@ jobs:
           - { os: windows-2025-vs2026, arch: x64, compiler: cl }
           - { os: windows-2025-vs2026, arch: x86, compiler: cl }
           - { os: windows-11-vs2026-arm, arch: arm64, compiler: cl }
-          # This uses Clang.
+          # This uses Clang-CL that comes bundled with VS.
           - { os: windows-2025, arch: x64, compiler: clang-cl }
         # The four meaningful presets.
         preset: [release, debug, release-f, debug-f]
@@ -65,7 +65,12 @@ jobs:
           ninja --version
       # Configuration step.
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
+        run: |
+          if ($env:CXX -eq 'clang-cl') {
+            $env:CXX = "${env:VCINSTALLDIR}Tools\Llvm\x64\bin\clang-cl.exe"
+            & $env:CXX --version
+          }
+          cmake --preset ${{ matrix.preset }}
       # Compilation step.
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
