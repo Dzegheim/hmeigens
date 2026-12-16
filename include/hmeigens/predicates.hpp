@@ -21,6 +21,7 @@ namespace hmeigens {
 
     /// @brief Computes the tolerance that is used by predicates to assess if numbers verify properties.
     ///
+    /// @anchor tolerance
     /// The shifted QR algorithm performs several operations, each introducing roundings. The tolerance adopted here comes from the bounds provided in *Matrix Computations* (Golub & Van Loan, 4th edition, 2013).
     /// In particular the statements that matter here are:
     /// - Section 7.4.3 **The Hessenberg Reduction**: after reducing a matrix \f(\mathbf{M}\f) to Hessenberg form, this form is similar to (and thus has the same eigenvalues as) \f(\mathbf{M}+\mathbf{E}\f), where \f(\mathbf{E}\f) is a perturbation of \f(\mathbf{M}\f) whose norm is \f(\left\|\mathbf{E}\right\|_F\leq c\cdot n^2\cdot u\cdot\left\|\mathbf{M}\right\|_F\f), with \f(c\f) a small constant, \f(n\f) the size of the matrix \f(\mathbf{M}\f), \f(u\f) the unit roundoff (i.e. half of `hmeigens::epsilon`), and \f(\left\|\cdot\right\|_F\f) the Frobenius norm (`hmeigens::SquareMatrix::norm`, also \f(\left\|\cdot\right\|\f));

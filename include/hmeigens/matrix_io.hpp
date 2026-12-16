@@ -17,6 +17,7 @@ namespace hmeigens {
 
     /// @brief Reads a square matrix from a text stream, in [Matrix Market](https://math.nist.gov/MatrixMarket/formats.html) dense format or in plain format.
     ///
+    /// @anchor matrix_formats
     /// The format is selected by the first character of the text. If it's `%` the file is read as Matrix Market, otherwise as plain.
     /// - **Plain format:** one row of the matrix per line, with the entries separated by whitespace. Each entry can be in any form accepted by `hmeigens::parseComplex`. Lines that are empty or only hold whitespace are skipped.
     /// - **Matrix Market format:**

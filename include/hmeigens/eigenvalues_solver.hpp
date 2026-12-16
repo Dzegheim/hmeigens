@@ -39,6 +39,7 @@ namespace hmeigens {
 
     /// @brief Transforms a matrix into a similar matrix in upper Hessenberg form via Householder reflections.
     ///
+    /// @anchor householder
     /// Given a matrix \f(\mathbf{M}\f) of size \f(n\f), it is always possible to transform it into a similar matrix \f(\mathbf{M}_H\f) in upper Hessenberg form. This transformation is done via a unitary matrix \f(\mathbf{U}\f) that is the product of \f(n-2\f) Householder matrices
     /// \f[
     /// \mathbf{U} = \prod_{i=1}^{n-2} \mathbf{H}_i\ ,
@@ -78,6 +79,7 @@ namespace hmeigens {
 
     /// @brief Transforms an upper Hessenberg matrix into a similar matrix in upper triangular form via the shifted QR algorithm, within tolerance.
     ///
+    /// @anchor qrgivens
     /// Given a matrix \f(\mathbf{M}\f) of size \f(n\f), it is always possible to transform it into a similar matrix in upper Hessenberg form (see `hmeigens::makeUpperHessenbergInPlace`), therefore without loss of generality \f(\mathbf{M}\f) can be assumed to be already in that form for this discussion. It is also always possible to transform this matrix into a similar upper triangular matrix, which necessarily has the eigenvalues on the diagonal. This can be achieved via the shifted QR algorithm, which will be briefly described here.
     ///
     /// One can always write \f(\mathbf{M}=\mathbf{Q}\mathbf{R}\f), with \f(\mathbf{Q}\f) unitary and \f(\mathbf{R}\f) upper triangular. Since \f(\mathbf{Q}\f) is unitary, it also holds that \f(\mathbf{Q}^{\dagger}\mathbf{M}=\mathbf{Q}^{\dagger}\mathbf{Q}\mathbf{R}=\mathbf{R}\f). The algorithm builds a matrix \f(\mathbf{M}'=\mathbf{R}\mathbf{Q}=\mathbf{Q}^\dagger\mathbf{M}\mathbf{Q}\f) which is by construction similar to \f(\mathbf{M}\f), and the unitary similarity transformation also preserves the Frobenius norm. One important property of the transformation is that every \f(\mathbf{M}'\f) will be in upper Hessenberg form if the starting matrix is. The matrix \f(\mathbf{Q}\f) is the product of \f(n-1\f) rotation matrices
@@ -113,10 +115,12 @@ namespace hmeigens {
     ///
     /// The advantage of the shift is that the matrix the rotations are applied to has eigenvalues \f(\lambda_i-\sigma\f), thus changing the value of the ratio by which the modulus of the subdiagonal element changes. Let \f(\tilde{\lambda}_1,\dots,\tilde{\lambda}_n\f) be the eigenvalues of \f(\mathbf{M}\f) ordered by decreasing distance from \f(\sigma\f). The closer \f(\sigma\f) is to \f(\tilde{\lambda}_n\f), the faster \f(\mathbf{M}_{n,n-1}\f) converges to \f(0\f), thus making the convergence faster if \f(\tilde{\lambda}_{n-1}\f) and \f(\tilde{\lambda}_{n}\f) were close in modulus, and possible at all if they were equal in modulus, as the new ratio \f(\left|\tilde{\lambda}_n-\sigma\right|/\left|\tilde{\lambda}_{n-1}-\sigma\right|\f) now checks their distance from \f(\sigma\f) instead. If the two eigenvalues were exactly equal choosing a generic \f(\sigma\f) does not alter the ratio, and this is why it is important to choose the shift intelligently.
     ///
+    /// @anchor Wilkinson_shifts
     /// A good way to compute \f(\sigma\f) is with the Wilkinson shift. This takes the bottom \f(2\times2\f) block of \f(\mathbf{M}\f) and computes its eigenvalues, then takes the one closer to \f(\mathbf{M}_{n,n}\f) in the complex plane as the value of \f(\sigma\f). If they are equally distant, either works. The eigenvalues of a \f(2\times2\f) matrix are computed with the quadratic formula. The value of \f(\sigma\f) is computed after each iteration, and the closer it gets to an eigenvalue of the matrix, the faster the convergence. By choosing this shift the new matrix \f(\mathbf{M}-\sigma\mathbf{I}\f) is increasingly close to a singular matrix, making the convergence of the subdiagonal element to \f(0\f) faster, and ideally in a single iteration, as discussed above, if it is exactly singular.
     ///
     /// Once \f(\left|\mathbf{M}_{n,n-1}\right|\leq\text{tolerance}\f), then \f(\mathbf{M}_{n,n}\f) is taken as an eigenvalue, the rightmost column and bottom row are dropped, and the process is repeated on the remaining non-triangular part of the matrix, so that each iteration works on a smaller block. The new \f(\sigma\f) is then computed using the bottom right corner of the remaining portion of the matrix.
     ///
+    /// @anchor exceptional_shifts
     /// Some matrices stall the Wilkinson shift, e.g. if they produce continuously null shifts. To prevent this the algorithm allows for a limited number of tries on each reduction via the parameter `stallLimit`, defaulted to `10`. After this many iterations, if the reduction was not successful, an exceptional shift is applied. This shift is a complex number computed as
     /// \f[
     /// \sigma_{\chi}=\frac{\left\|\mathbf{M}\right\|}{n+\chi}\left(1-\frac{\chi}{\text{attemptsLimit}+1};\frac{\chi}{\text{attemptsLimit}+1}\right)\ ,
@@ -126,7 +130,9 @@ namespace hmeigens {
     /// See *Matrix Computations* (Golub & Van Loan, 4th edition, 2013) for a much more elaborate discussion of this process, in particular section 7.5 **The Practical QR Algorithm**.
     /// @param matrix The matrix to be transformed into upper triangular form.
     /// @param tolerance The value of the modulus under which a complex number is considered to be `0.`. It is recommended to use the one computed in `hmeigens::getTolerance`.
+    /// @anchor stall_limit
     /// @param stallLimit The number of iterations the Wilkinson shift is applied before an exceptional shift. Defaulted to `10`.
+    /// @anchor attempts_limit
     /// @param attemptsLimit The number of exceptional shifts that are attempted per eigenvalue before giving up. Defaulted to `5`.
     /// @return A reference to the given `hmeigens::SquareMatrix`, modified to be in upper triangular form within tolerance.
     /// @throws std::runtime_error if the reduction still fails after `attemptsLimit` exceptional shifts.
@@ -175,6 +181,7 @@ namespace hmeigens {
     /// @brief Transforms the input matrix into upper triangular form and writes its eigenvalues in `eigenvalues`.
     /// @param matrix The matrix to triangularize.
     /// @param eigenvalues An `hmeigens::Eigenvalues`. Its previous content, if any, is discarded.
+    /// @anchor tolerance_factor
     /// @param toleranceFactor Multiplicative factor for the tolerance, i.e. the value under which a number is considered `0.` with respect to the matrix. The function computes it with `hmeigens::getTolerance` after scaling the matrix down. This factor multiplies it if a different value is needed. If a negative value is passed, its absolute value is taken instead. Defaulted to `1.`.
     /// @param stallLimit The number of iterations the Wilkinson shift is applied before an exceptional shift. Defaulted to `10`. Described more in detail in `hmeigens::makeUpperTriangularInPlace`.
     /// @param attemptsLimit The number of exceptional shifts that are attempted per eigenvalue before giving up. Defaulted to `5`. Described more in detail in `hmeigens::makeUpperTriangularInPlace`.
