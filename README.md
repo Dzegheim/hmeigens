@@ -139,7 +139,7 @@ Retrying with a different tolerance or higher limits may give better results.
 In this case it is better to try with more exceptional shifts, as each one is computed slightly differently and its value is tied to the input parameters, as well as the matrix. You may have simply been unlucky! But if you find a matrix whose eigenvalues truly cannot be found, opening an issue on GitHub about it is truly appreciated! Just please remember to also include the used parameters.
 
 ## Status
-Current version: 0.6.0.
+Current version: 1.0.0.
 
 ### Implemented
 - Parsing of complex numbers [in various forms](https://dzegheim.github.io/hmeigens/namespacehmeigens.html#parser_formats).

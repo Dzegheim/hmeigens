@@ -6,31 +6,72 @@ Versions before 0.3.0 were not tagged.
 
 Version 0.2.0 is recorded from git history.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-16
 ### Added
 - **CI workflows.** One for each major OS family: Linux, Windows, macOS. The README's *[Platforms](README.md#platforms)* section has all the information on supported platforms.
 - **A new file pair `predicates.hpp`/`.cpp`.** It is meant to host functions that verify whether a matrix satisfies certain properties. It contains:
     - `hmeigens::isFinite`, which checks whether a given matrix is finite in both the real and imaginary parts for all its elements;
     - `hmeigens::getTolerance`, which computes the tolerance above which an element cannot safely be considered `0.` with respect to the matrix at hand;
     - `hmeigens::isUpperHessenberg`, which checks whether a given matrix is in [upper Hessenberg](https://en.wikipedia.org/wiki/Hessenberg_matrix#Upper_Hessenberg_matrix) form within a given tolerance;
-    - `hmeigens::isUpperTriangular`, which checks whether a given matrix is in [upper triangular](https://en.wikipedia.org/wiki/Triangular_matrix#Description) form within a given tolerance.
+    - `hmeigens::isUpperTriangular`, which checks whether a given matrix is in [upper triangular](https://en.wikipedia.org/wiki/Triangular_matrix#Description) form within a given tolerance;
+    - `hmeigens::isScalableBy`, which checks whether the largest real or imaginary part (in absolute value) of a matrix stays finite when scaled by `2^m`.
 - **A new file pair `algebra_helpers.hpp`/`.cpp` in `detail/`.** It is meant to host functions that perform algebraic operations on complex numbers. It contains:
     - `hmeigens::detail::twoNorm`, which computes the `2`-norm of a vector of complex numbers;
     - `hmeigens::detail::complexUnitVector`, which computes a unit vector in the same direction as the input (except for `(0.; 0.)`, for which it returns `(1.; 0)`);
-    - `hmeigens::detail::product`, which computes the product of complex numbers explicitly, but does not perform the safety checks that `std::operator*` may, to be faster.
+    - `hmeigens::detail::product`, which computes the product of complex numbers explicitly, but does not perform the safety checks that `std::operator*` may, to be faster;
+    - `hmeigens::detail::largestComponent`, which finds the real or imaginary part with the largest absolute value in a set of complex numbers;
+    - `hmeigens::detail::scaleComplex`, which multiplies a complex number by `2^m`;
+    - `hmeigens::detail::normalizeVectorInPlace`, which normalizes a vector and returns its norm.
 - **A new file pair `householder.hpp`/`.cpp` in `detail/`.** It is meant to host the functions that perform the Householder reflections to transform a matrix into upper Hessenberg form. It contains:
     - `hmeigens::detail::makeHouseholderInPlace`, which takes all the elements below the diagonal in a column and transforms the container holding them into the unit Householder vector, then returns the element to be put into the subdiagonal position in the matrix;
     - `hmeigens::detail::applyLeftHouseholderInPlace`, which uses a Householder vector to apply the reflector from the left to the input matrix without actually building it, by editing the elements in the columns after the given one (yes, it's complicated, read the documentation);
     - `hmeigens::detail::applyRightHouseholderInPlace`, which is the same as the one above but from the right.
 - **A new file pair `eigenvalues_solver.hpp`/`.cpp`.** It is meant to host the functions of the main solver. It contains:
+    - `hmeigens::scaleInPlace`, which multiplies every element of a matrix by `2^m`;
+    - `hmeigens::scaleByLargestInPlace`, which scales a matrix so that the real or imaginary part with the largest absolute value falls within `[1.; 2.)`, and returns the exponent to use to scale the matrix back to its original entries;
     - `hmeigens::makeUpperHessenbergInPlace`, which transforms a matrix into a similar matrix in upper Hessenberg form;
-    - `hmeigens::makeUpperHessenberg`, same as above, but does not alter the input.
-- **A new `hmeigens::SquareMatrix::trace()` function.** It computes the trace.
+    - `hmeigens::makeUpperHessenberg`, same as above, but does not alter the input;
+    - `hmeigens::makeUpperTriangularInPlace`, which transforms a matrix in upper Hessenberg form into a similar matrix in upper triangular form with shifted QR steps (using Wilkinson shifts and exceptional shifts);
+    - `hmeigens::makeUpperTriangular`, same as above, but does not alter the input;
+    - `hmeigens::Eigenvalues`, which holds the eigenvalues and the exponent `m` (they must be multiplied by `2^m`);
+    - `hmeigens::findEigenvaluesInPlace`, which scales, transforms into upper Hessenberg form, transforms into upper triangular form, then scales back.
+- **New `hmeigens::SquareMatrix` member functions.** Specifically:
+    - `trace()`, which computes the trace;
+    - `diagonal()`, which returns the diagonal;
+    - `largestComponent()`, which finds the real or imaginary part with the largest absolute value among the elements;
+    - an overload of `norm()` that computes the Frobenius norm of the top-left block of a given size.
 - **The codebase now enforces the IEC 559 standard at compile time.** This is likely unnecessary, but better safe than sorry.
 - **New helpers in `tolerances.hpp`.** Specifically:
     - `hmeigens::toleranceTolerance`, used to test `hmeigens::getTolerance`;
     - `hmeigens::normPreservationTolerance` and `hmeigens::eigenPreservationTolerance`, used to test `hmeigens::makeUpperHessenbergInPlace`.
 - **New pair of constants `HMEIGENS_TOLERANCE_K` and `hmeigens::toleranceK`.** The first is a benchmarked value that multiplies the tolerance to correctly detect deflation. The second is just a cast of the other to `hmeigens::Scalar`. See documentation for details on what they represent.
+- **A new file pair `qrgivens.hpp`/`.cpp` in `detail/`.** It is meant to host the functions of the shifted QR steps. It contains:
+    - `hmeigens::detail::shiftWilkinson`, which computes the Wilkinson shift of the active block;
+    - `hmeigens::detail::shiftExceptional`, which computes the exceptional shift;
+    - `hmeigens::detail::applyShiftInPlace`, which subtracts a shift from the diagonal of the active block;
+    - `hmeigens::detail::Givens`, which holds the numbers necessary to represent a Givens rotation;
+    - `hmeigens::detail::getGivens`, which computes a Givens rotation without overflow or underflow;
+    - `hmeigens::detail::applyLeftGivensInPlace`, which applies a Givens rotation from the left;
+    - `hmeigens::detail::applyRightGivensInPlace`, same as above, but from the right.
+- **A new file pair `matrix_io.hpp`/`.cpp`.** It is meant to host functions that read and write matrices. It contains:
+    - `hmeigens::readMatrix`, which reads a square matrix in plain or Matrix Market format and reports the first bad entry it finds;
+    - `hmeigens::writeMatrix`, which writes a matrix in Matrix Market format, with a comment if it must be multiplied by `2^m`;
+    - `hmeigens::writeEigenvalues`, which writes the exponent and then one eigenvalue per line.
+- **A new file pair `matrix_io_helpers.hpp`/`.cpp` in `detail/`.** It contains:
+    - `hmeigens::detail::toLower`, which makes a string lowercase;
+    - `hmeigens::detail::parseDimension`, which validates a dimension read from a Matrix Market input;
+    - `hmeigens::detail::readMatrixMarketMatrix`, which reads a Matrix Market input;
+    - `hmeigens::detail::readPlainMatrix`, which reads a matrix written in plain form from input.
+- **A new header-only `argparse.hpp`.** It is meant to hold helpers that `main` uses to parse its arguments. It contains:
+    - `hmeigens::parseTolerance`, which validates a floating-point value;
+    - `hmeigens::parseLimit`, which validates an unsigned integer.
+- **The command-line program `hmeigens`** (`src/app/hmeigens.cpp`). It reads a matrix from a file, finds its eigenvalues, and writes the triangular matrix and the eigenvalues to two files. If the triangularization fails, it writes the partially solved matrix to a `_failed_partial.mtx` file instead. See the README's *[Usage](README.md#usage)* section.
+- **An `examples/` folder.** It holds a 6x6 example matrix in both formats and a file with input errors.
+- **Two new benchmarks**, built as standalone programs by the `benchmark` presets:
+    - `tolerance_k_bench.cpp`, which measures the eigenvalue error and the time spent in the solver for several values of `HMEIGENS_TOLERANCE_K`;
+    - `precision_bench.cpp`, which measures the eigenvalue error on normal, non-normal and defective matrices;
+    - `known_eigenvalues.hpp`, which holds their helpers.
+- **A new comparison helper `hmeigens::test::checkMatrixAbs`** in `comparison_helpers.hpp`.
 - **New tests.** Specifically:
     - `hmeigens::isFinite` thoroughly tested;
     - `hmeigens::normTolerance` and `hmeigens::toleranceTolerance` return the expected values;
@@ -46,7 +87,33 @@ Version 0.2.0 is recorded from git history.
     - `hmeigens::SquareMatrix::norm`'s trace identity is now tested;
     - `hmeigens::normPreservationTolerance` and `hmeigens::eigenPreservationTolerance` thoroughly tested;
     - `hmeigens::makeUpperHessenbergInPlace` thoroughly tested;
-    - `hmeigens::makeUpperHessenberg`'s behaviour with respect to `hmeigens::makeUpperHessenbergInPlace` is correct.
+    - `hmeigens::makeUpperHessenberg`'s behaviour with respect to `hmeigens::makeUpperHessenbergInPlace` is correct;
+    - `hmeigens::scaleInPlace` thoroughly tested;
+    - `hmeigens::scaleByLargestInPlace` thoroughly tested;
+    - `hmeigens::isScalableBy` thoroughly tested;
+    - `hmeigens::detail::largestComponent` thoroughly tested;
+    - `hmeigens::detail::scaleComplex` thoroughly tested;
+    - `hmeigens::detail::normalizeVectorInPlace` thoroughly tested;
+    - `hmeigens::SquareMatrix::diagonal` thoroughly tested;
+    - `hmeigens::SquareMatrix::largestComponent` thoroughly tested;
+    - `hmeigens::SquareMatrix::norm`'s new overload thoroughly tested;
+    - `shiftWilkinson` thoroughly tested;
+    - `shiftExceptional` thoroughly tested;
+    - `applyShiftInPlace` thoroughly tested;
+    - `getGivens` thoroughly tested;
+    - `applyLeftGivensInPlace` thoroughly tested;
+    - `applyRightGivensInPlace` thoroughly tested;
+    - `hmeigens::makeUpperTriangularInPlace` thoroughly tested;
+    - `hmeigens::makeUpperTriangular` thoroughly tested;
+    - `hmeigens::findEigenvaluesInPlace` thoroughly tested;
+    -  all functions in `matrix_io.hpp` and `matrix_io_helpers.hpp` thoroughly tested;
+    - `hmeigens::parseTolerance` thoroughly tested;
+    - `hmeigens::parseLimit` thoroughly tested;
+    - the program itself is tested via CTest (good calls, bad calls, bad input, both formats, failed triangularization).
+
+### Changed
+- **Improved README.** Several fixes, clarifications, and new sections.
+- **The online documentation is now built with Doxygen 1.18.0**.
 
 ### Fixed
 - **The project now compiles with Clang.** Some cases of double braces were resolved by Clang as ambiguous. This was found out during the CI workflow jobs. All instances were fixed.
