@@ -1,0 +1,40 @@
+%%MatrixMarket matrix array complex general
+% Line 15's first entry is "2a2".
+% Line 25's first entry is "b4".
+6 6
+1 0
+-9 0
+1 1
+0 0
+21 0
+22 0
+2 0
+-8 0
+0 2
+0 0
+2a2 0
+23 0
+3 0
+-7 0
+3 0
+0 0
+0 42
+31 0
+4 0
+-6 0
+b4 -5
+0 0
+1000 0
+30 0
+5 0
+-5 0
+6.7 0
+0 0
+0.1 0
+33 0
+6 0
+-4 0
+-9 8
+0 0
+0 2
+38 0
